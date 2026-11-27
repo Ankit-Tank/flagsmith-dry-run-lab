@@ -51,7 +51,60 @@ curl -s -X POST http://127.0.0.1:8005/sync \
   -H "Content-Type: application/json" \
   -d '{"mode":"sandbox"}'
 ```
-- [ ] **Phase 3: Analytics+Linter+What-If API**
+- [x] **Phase 3: Analytics+Linter+What-If API**
+  - [x] `backend/app/mutator.py` (`apply_draft` on deep copy, weight auto-normalization `<= 100` with control remainder, segment override deactivation, validation errors for unknown flags/variations/segments)
+  - [x] `backend/app/analytics.py` (`build_sankey` Cohort → Segment → Variant with deviation/override anomalies, symmetric `build_overlap_matrix` with 5 deterministic sample users, `compute_diff` with migrations, segment shock breakdown, and before/after overlap)
+  - [x] `backend/app/linter.py` (4 verified static rules grounded in `docs.flagsmith.com` + 2 simulation-aware rules: `OVERRIDE_DOMINATES_TRAFFIC`, `SPLIT_DEVIATION_HIGH`)
+  - [x] `backend/app/export_md.py` (deterministic GitHub PR Markdown report + footer)
+  - [x] `backend/app/main.py` (`POST /simulate`, `POST /diff`, `POST /export-md`, per-IP rate limiting, `409 snapshot_expired` with `details.fresh_snapshot_id`)
+  - [x] `backend/app/schemas.py`, `backend/app/errors.py`, `backend/app/engine.py`, `docs/DECISIONS.md` (#11–#12)
+  - [x] `backend/tests/` (`53 passed`, golden file `tests/golden/export_pr_default.md`, `ruff check` & `ruff format --check` clean; 25k `/simulate` measured at `2653.82 ms`)
+
+### Phase 3 Walkthrough & Curl Examples (Sandbox Fixture)
+
+Start the backend from `backend/` (`uvicorn app.main:app --host 127.0.0.1 --port 8005`), then run:
+
+```bash
+# 1. Sync the bundled sandbox environment and capture snapshot_id
+curl -s -X POST http://127.0.0.1:8005/sync \
+  -H "Content-Type: application/json" \
+  -d '{"mode":"sandbox"}'
+
+# 2. Simulate 1,000 synthetic users (snapshot_id: a01ba973e7669596)
+curl -s -X POST http://127.0.0.1:8005/simulate \
+  -H "Content-Type: application/json" \
+  -d '{
+    "snapshot_id": "a01ba973e7669596",
+    "cohort": {"size": 1000, "seed": 42, "profile": "default"},
+    "overlap_threshold": 15.0
+  }'
+
+# 3. What-If diff: disable enterprise_users override on checkout_flow
+curl -s -X POST http://127.0.0.1:8005/diff \
+  -H "Content-Type: application/json" \
+  -d '{
+    "snapshot_id": "a01ba973e7669596",
+    "cohort": {"size": 1000, "seed": 42, "profile": "default"},
+    "draft": {
+      "checkout_flow": {
+        "segment_overrides": {"enterprise_users": false}
+      }
+    }
+  }'
+
+# 4. Export deterministic GitHub PR Markdown report for the same draft
+curl -s -X POST http://127.0.0.1:8005/export-md \
+  -H "Content-Type: application/json" \
+  -d '{
+    "snapshot_id": "a01ba973e7669596",
+    "cohort": {"size": 1000, "seed": 42, "profile": "default"},
+    "draft": {
+      "checkout_flow": {
+        "segment_overrides": {"enterprise_users": false}
+      }
+    }
+  }'
+```
 - [ ] **Phase 4: Frontend foundation**
 - [ ] **Phase 5: Sankey+Heatmap**
 - [ ] **Phase 6: What-If Lab**
