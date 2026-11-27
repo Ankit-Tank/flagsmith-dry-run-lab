@@ -105,7 +105,44 @@ curl -s -X POST http://127.0.0.1:8005/export-md \
     }
   }'
 ```
-- [ ] **Phase 4: Frontend foundation**
+- [x] **Phase 4: Frontend foundation**
+  - [x] `scripts/export_openapi.py` (offline FastAPI OpenAPI schema export to `frontend/openapi.json` without starting a server) & `npm run gen:types` (`openapi-typescript` → `frontend/src/api/types.gen.ts`)
+  - [x] `frontend/package.json` & `frontend/package-lock.json` (pinned React 18, Vite 6, TypeScript 5 `strict`, Tailwind CSS 3, ESLint 9, Vitest 3 + React Testing Library)
+  - [x] `frontend/src/api/client.ts` (`health`, `sync`, `simulate`, `diff`, `exportMd`, `ApiError` envelope parser, 30s `AbortController` timeouts, 3s cold-start `waking` callback, single automatic re-sync on `409 snapshot_expired`)
+  - [x] `frontend/src/state/appState.ts` & `frontend/src/state/AppContext.tsx` (React Context + `useReducer`, polite `/health` retries while waking, merged & deduplicated `/sync` + `/simulate` lint findings, zero global singletons or sensitive `localStorage`)
+  - [x] Dark DevTools UI shell: `ConnectionBar`, `PreflightPanel`, `WakeBanner`, `EmptyState`, `ErrorToast`, and keyboard-accessible tabs (`Population Flow`, `Overlap Exposure`, `What-If Lab`) lazy-loaded via `React.lazy` + `Suspense`
+  - [x] Frontend verification (`eslint .`, `tsc --noEmit`, `vitest --run`: `13 passed` across 5 files, `vite build` clean)
+
+### Phase 4 Walkthrough & Verification Commands
+
+Regenerate the OpenAPI schema and TypeScript API types without starting a server:
+
+```powershell
+.\backend\.venv\Scripts\python.exe scripts\export_openapi.py
+npm --prefix frontend run gen:types
+```
+
+Run the backend on port `8005` and the Vite frontend dev server on port `3000`:
+
+```powershell
+# Terminal 1 — backend (from repo root or backend/)
+cd backend
+.\.venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8005
+
+# Terminal 2 — frontend dev server (port 3000)
+cd frontend
+npm run dev
+```
+
+Run all frontend checks (`lint`, `typecheck`, `vitest`, `build`):
+
+```powershell
+cd frontend
+npm run lint
+npm run typecheck
+npm run test -- --run
+npm run build
+```
 - [ ] **Phase 5: Sankey+Heatmap**
 - [ ] **Phase 6: What-If Lab**
 - [ ] **Phase 7: Docker one-command**

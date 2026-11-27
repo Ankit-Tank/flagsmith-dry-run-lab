@@ -1,0 +1,92 @@
+export type EmptyStateVariant =
+  | "not-synced"
+  | "no-multivariate"
+  | "backend-unreachable"
+  | "not-simulated"
+  | "phase-placeholder";
+
+export interface EmptyStateProps {
+  variant: EmptyStateVariant;
+  title?: string;
+  description?: string;
+  actionLabel?: string;
+  onAction?: () => void;
+  actionDisabled?: boolean;
+}
+
+const VARIANT_DEFAULTS: Record<
+  EmptyStateVariant,
+  { badge: string; title: string; description: string }
+> = {
+  "not-synced": {
+    badge: "NOT SYNCED",
+    title: "Environment not synced yet",
+    description:
+      "Fetch the read-only Flagsmith Environment Document (or load the offline sandbox fixture) to inspect flags and simulate a synthetic population.",
+  },
+  "no-multivariate": {
+    badge: "NO MULTIVARIATE FLAGS",
+    title: "No multivariate flags found",
+    description:
+      "The synced environment contains no multivariate experiments. Add a multivariate flag in Flagsmith or switch to Sandbox mode to explore the demo scenario.",
+  },
+  "backend-unreachable": {
+    badge: "BACKEND UNREACHABLE",
+    title: "Simulation API is unreachable",
+    description:
+      "Could not connect to simulator-api. Confirm the backend is running on port 8005 or retry if the service is still waking up.",
+  },
+  "not-simulated": {
+    badge: "READY TO SIMULATE",
+    title: "Environment synced — ready to simulate",
+    description:
+      "Configure your synthetic population size and seed above, then click Run simulation to evaluate every user locally.",
+  },
+  "phase-placeholder": {
+    badge: "PREVIEW",
+    title: "Visualization coming in next phase",
+    description: "Simulation data is loaded and ready for rendering.",
+  },
+};
+
+export function EmptyState({
+  variant,
+  title,
+  description,
+  actionLabel,
+  onAction,
+  actionDisabled = false,
+}: EmptyStateProps) {
+  const defaults = VARIANT_DEFAULTS[variant];
+  const isError = variant === "backend-unreachable";
+
+  return (
+    <div
+      className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-surface/70 px-4 py-10 text-center sm:px-8"
+      data-testid={`empty-state-${variant}`}
+    >
+      <span
+        className={`mb-3 inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wide ${
+          isError
+            ? "border-rose-500/40 bg-rose-500/10 text-rose-200"
+            : "border-indigo-500/30 bg-indigo-500/10 text-indigo-300"
+        }`}
+      >
+        <span aria-hidden="true">{isError ? "!" : "○"}</span>
+        {defaults.badge}
+      </span>
+      <h2 className="text-base font-semibold text-zinc-100">{title ?? defaults.title}</h2>
+      <p className="mt-1.5 max-w-xl text-sm text-zinc-400">{description ?? defaults.description}</p>
+      {actionLabel && onAction ? (
+        <button
+          type="button"
+          onClick={onAction}
+          disabled={actionDisabled}
+          className="mt-5 inline-flex items-center gap-2 rounded-md border border-indigo-400/50 bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {actionLabel}
+        </button>
+      ) : null}
+    </div>
+  );
+}

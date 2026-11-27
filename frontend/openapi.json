@@ -1,0 +1,1191 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Flagsmith Dry-Run Lab API",
+    "description": "Read-only blast-radius simulation API built on Flagsmith's flag engine.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sync": {
+      "post": {
+        "summary": "Sync Environment",
+        "operationId": "sync_environment_sync_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/SyncRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/simulate": {
+      "post": {
+        "summary": "Simulate",
+        "operationId": "simulate_simulate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/diff": {
+      "post": {
+        "summary": "Diff Draft",
+        "operationId": "diff_draft_diff_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiffRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiffResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/export-md": {
+      "post": {
+        "summary": "Export Markdown",
+        "operationId": "export_markdown_export_md_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiffRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportMdResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CohortSpec": {
+        "properties": {
+          "size": {
+            "type": "integer",
+            "maximum": 25000.0,
+            "minimum": 100.0,
+            "title": "Size",
+            "default": 10000
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed",
+            "default": 42
+          },
+          "profile": {
+            "type": "string",
+            "enum": [
+              "default",
+              "enterprise_heavy",
+              "mobile_heavy"
+            ],
+            "title": "Profile",
+            "default": "default"
+          }
+        },
+        "type": "object",
+        "title": "CohortSpec",
+        "description": "Parameters controlling synthetic population generation."
+      },
+      "CohortSummary": {
+        "properties": {
+          "size": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Size"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "profile": {
+            "type": "string",
+            "enum": [
+              "default",
+              "enterprise_heavy",
+              "mobile_heavy"
+            ],
+            "title": "Profile"
+          },
+          "segment_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Segment Counts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "size",
+          "seed",
+          "profile"
+        ],
+        "title": "CohortSummary",
+        "description": "Summary statistics for the simulated synthetic population."
+      },
+      "DiffRequest": {
+        "properties": {
+          "snapshot_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Snapshot Id"
+          },
+          "cohort": {
+            "$ref": "#/components/schemas/CohortSpec"
+          },
+          "draft": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DraftChange"
+            },
+            "type": "object",
+            "title": "Draft"
+          },
+          "overlap_threshold": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Overlap Threshold",
+            "default": 15.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "snapshot_id"
+        ],
+        "title": "DiffRequest",
+        "description": "Request payload for POST /diff and POST /export-md."
+      },
+      "DiffResult": {
+        "properties": {
+          "snapshot_id": {
+            "type": "string",
+            "title": "Snapshot Id"
+          },
+          "impacted_users": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Impacted Users"
+          },
+          "impacted_pct": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Impacted Pct"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "Low",
+              "Moderate",
+              "High"
+            ],
+            "title": "Severity"
+          },
+          "migrations": {
+            "items": {
+              "$ref": "#/components/schemas/MigrationItem"
+            },
+            "type": "array",
+            "title": "Migrations"
+          },
+          "segment_breakdown": {
+            "items": {
+              "$ref": "#/components/schemas/SegmentImpact"
+            },
+            "type": "array",
+            "title": "Segment Breakdown"
+          },
+          "overlap_before": {
+            "$ref": "#/components/schemas/OverlapMatrix"
+          },
+          "overlap_after": {
+            "$ref": "#/components/schemas/OverlapMatrix"
+          },
+          "timing_ms": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Timing Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "snapshot_id",
+          "impacted_users",
+          "impacted_pct",
+          "severity",
+          "overlap_before",
+          "overlap_after",
+          "timing_ms"
+        ],
+        "title": "DiffResult",
+        "description": "Blast-radius diff between baseline snapshot and in-memory draft."
+      },
+      "DraftChange": {
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "variation_weights": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variation Weights"
+          },
+          "segment_overrides": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "boolean"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Segment Overrides"
+          }
+        },
+        "type": "object",
+        "title": "DraftChange",
+        "description": "In-memory What-If draft edits applied to a single flag."
+      },
+      "ExportMdResponse": {
+        "properties": {
+          "markdown": {
+            "type": "string",
+            "title": "Markdown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "markdown"
+        ],
+        "title": "ExportMdResponse",
+        "description": "Response payload for POST /export-md."
+      },
+      "FeatureSummary": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "is_multivariate": {
+            "type": "boolean",
+            "title": "Is Multivariate"
+          },
+          "variation_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Variation Keys"
+          },
+          "default_value": {
+            "title": "Default Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "enabled",
+          "is_multivariate"
+        ],
+        "title": "FeatureSummary",
+        "description": "Summary of an environment feature flag."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status",
+            "default": "ok"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "engine_version": {
+            "type": "string",
+            "title": "Engine Version"
+          },
+          "default_mode": {
+            "type": "string",
+            "enum": [
+              "live",
+              "sandbox"
+            ],
+            "title": "Default Mode"
+          },
+          "live_available": {
+            "type": "boolean",
+            "title": "Live Available"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "engine_version",
+          "default_mode",
+          "live_available"
+        ],
+        "title": "HealthResponse",
+        "description": "Response payload for GET /health."
+      },
+      "LintFinding": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warn",
+              "info"
+            ],
+            "title": "Severity"
+          },
+          "flag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flag"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "fix_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fix Hint"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "severity",
+          "message"
+        ],
+        "title": "LintFinding",
+        "description": "Preflight configuration finding surfaced by linter checks."
+      },
+      "MigrationItem": {
+        "properties": {
+          "flag": {
+            "type": "string",
+            "title": "Flag"
+          },
+          "from": {
+            "type": "string",
+            "title": "From"
+          },
+          "to": {
+            "type": "string",
+            "title": "To"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "flag",
+          "from",
+          "to",
+          "count"
+        ],
+        "title": "MigrationItem",
+        "description": "Count of users moving from one evaluated state to another for a flag."
+      },
+      "MultivariateFlagSummary": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "control_value": {
+            "title": "Control Value"
+          },
+          "control_weight": {
+            "type": "number",
+            "title": "Control Weight"
+          },
+          "variations": {
+            "items": {
+              "$ref": "#/components/schemas/VariationSummary"
+            },
+            "type": "array",
+            "title": "Variations"
+          },
+          "segment_overrides": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Segment Overrides"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "enabled",
+          "control_weight"
+        ],
+        "title": "MultivariateFlagSummary",
+        "description": "Summary of a multivariate flag and its target allocations."
+      },
+      "OverlapCell": {
+        "properties": {
+          "pct": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Pct"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Count"
+          },
+          "risk": {
+            "type": "boolean",
+            "title": "Risk"
+          },
+          "sample_users": {
+            "items": {
+              "$ref": "#/components/schemas/SampleUser"
+            },
+            "type": "array",
+            "title": "Sample Users"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pct",
+          "count",
+          "risk"
+        ],
+        "title": "OverlapCell",
+        "description": "Single cell in the N x N multivariate overlap exposure matrix."
+      },
+      "OverlapMatrix": {
+        "properties": {
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Flags"
+          },
+          "cells": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/OverlapCell"
+              },
+              "type": "object"
+            },
+            "type": "object",
+            "title": "Cells"
+          },
+          "threshold": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Threshold",
+            "default": 15.0
+          }
+        },
+        "type": "object",
+        "title": "OverlapMatrix",
+        "description": "Symmetric N x N exposure overlap matrix across multivariate flags."
+      },
+      "SampleUser": {
+        "properties": {
+          "identifier": {
+            "type": "string",
+            "title": "Identifier"
+          },
+          "traits": {
+            "$ref": "#/components/schemas/SimUserTraits"
+          },
+          "assigned_variants": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Assigned Variants"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identifier",
+          "traits"
+        ],
+        "title": "SampleUser",
+        "description": "Deterministic sample synthetic user shown in the overlap inspection drawer."
+      },
+      "SankeyAnomaly": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant"
+          },
+          "segment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Segment"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "SankeyAnomaly",
+        "description": "Annotated split anomaly surfaced on a flag's Sankey diagram."
+      },
+      "SankeyData": {
+        "properties": {
+          "flag": {
+            "type": "string",
+            "title": "Flag"
+          },
+          "total_users": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Users"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/SankeyNode"
+            },
+            "type": "array",
+            "title": "Nodes"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/SankeyLink"
+            },
+            "type": "array",
+            "title": "Links"
+          },
+          "target_weights": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Target Weights"
+          },
+          "observed_weights": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Observed Weights"
+          },
+          "deviation_pct": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Deviation Pct"
+          },
+          "anomalies": {
+            "items": {
+              "$ref": "#/components/schemas/SankeyAnomaly"
+            },
+            "type": "array",
+            "title": "Anomalies"
+          }
+        },
+        "type": "object",
+        "required": [
+          "flag",
+          "total_users"
+        ],
+        "title": "SankeyData",
+        "description": "Population flow and split accuracy metrics for one multivariate flag."
+      },
+      "SankeyLink": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "value": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "target",
+          "value"
+        ],
+        "title": "SankeyLink",
+        "description": "Directed weighted link in a per-flag Sankey graph."
+      },
+      "SankeyNode": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "cohort",
+              "segment",
+              "variant"
+            ],
+            "title": "Level"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "level"
+        ],
+        "title": "SankeyNode",
+        "description": "Node in a per-flag Cohort -> Segment -> Variant Sankey graph."
+      },
+      "SegmentImpact": {
+        "properties": {
+          "segment": {
+            "type": "string",
+            "title": "Segment"
+          },
+          "total_users": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total Users"
+          },
+          "impacted_users": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Impacted Users"
+          },
+          "impacted_pct": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Impacted Pct"
+          },
+          "high_shock": {
+            "type": "boolean",
+            "title": "High Shock"
+          }
+        },
+        "type": "object",
+        "required": [
+          "segment",
+          "total_users",
+          "impacted_users",
+          "impacted_pct",
+          "high_shock"
+        ],
+        "title": "SegmentImpact",
+        "description": "Per-segment blast-radius impact summary."
+      },
+      "SegmentSummary": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "rule_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Rule Count"
+          },
+          "override_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Override Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "rule_count",
+          "override_count"
+        ],
+        "title": "SegmentSummary",
+        "description": "Summary of an environment segment."
+      },
+      "SimUserTraits": {
+        "properties": {
+          "country": {
+            "type": "string",
+            "title": "Country"
+          },
+          "plan": {
+            "type": "string",
+            "title": "Plan"
+          },
+          "device": {
+            "type": "string",
+            "title": "Device"
+          },
+          "app_version": {
+            "type": "string",
+            "title": "App Version"
+          },
+          "account_age_days": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Account Age Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "country",
+          "plan",
+          "device",
+          "app_version",
+          "account_age_days"
+        ],
+        "title": "SimUserTraits",
+        "description": "Traits attached to each synthetic user."
+      },
+      "SimulateRequest": {
+        "properties": {
+          "snapshot_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Snapshot Id"
+          },
+          "cohort": {
+            "$ref": "#/components/schemas/CohortSpec"
+          },
+          "overlap_threshold": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Overlap Threshold",
+            "default": 15.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "snapshot_id"
+        ],
+        "title": "SimulateRequest",
+        "description": "Request payload for POST /simulate."
+      },
+      "SimulateResponse": {
+        "properties": {
+          "snapshot_id": {
+            "type": "string",
+            "title": "Snapshot Id"
+          },
+          "timing_ms": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Timing Ms"
+          },
+          "cohort_summary": {
+            "$ref": "#/components/schemas/CohortSummary"
+          },
+          "sankey": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SankeyData"
+            },
+            "type": "object",
+            "title": "Sankey"
+          },
+          "overlap": {
+            "$ref": "#/components/schemas/OverlapMatrix"
+          },
+          "lint": {
+            "items": {
+              "$ref": "#/components/schemas/LintFinding"
+            },
+            "type": "array",
+            "title": "Lint"
+          }
+        },
+        "type": "object",
+        "required": [
+          "snapshot_id",
+          "timing_ms",
+          "cohort_summary",
+          "overlap"
+        ],
+        "title": "SimulateResponse",
+        "description": "Response payload for POST /simulate."
+      },
+      "SyncRequest": {
+        "properties": {
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "live",
+                  "sandbox"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          }
+        },
+        "type": "object",
+        "title": "SyncRequest",
+        "description": "Request payload for POST /sync."
+      },
+      "SyncResponse": {
+        "properties": {
+          "snapshot_id": {
+            "type": "string",
+            "title": "Snapshot Id"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "live",
+              "sandbox"
+            ],
+            "title": "Source"
+          },
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fetched At"
+          },
+          "environment_name": {
+            "type": "string",
+            "title": "Environment Name"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureSummary"
+            },
+            "type": "array",
+            "title": "Features"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/SegmentSummary"
+            },
+            "type": "array",
+            "title": "Segments"
+          },
+          "multivariate_flags": {
+            "items": {
+              "$ref": "#/components/schemas/MultivariateFlagSummary"
+            },
+            "type": "array",
+            "title": "Multivariate Flags"
+          },
+          "lint": {
+            "items": {
+              "$ref": "#/components/schemas/LintFinding"
+            },
+            "type": "array",
+            "title": "Lint"
+          }
+        },
+        "type": "object",
+        "required": [
+          "snapshot_id",
+          "source",
+          "fetched_at",
+          "environment_name"
+        ],
+        "title": "SyncResponse",
+        "description": "Public response payload for POST /sync (excludes raw environment document)."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VariationSummary": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "value": {
+            "title": "Value"
+          },
+          "weight": {
+            "type": "number",
+            "title": "Weight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "weight"
+        ],
+        "title": "VariationSummary",
+        "description": "Multivariate variation metadata without raw document internals."
+      }
+    }
+  }
+}

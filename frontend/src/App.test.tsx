@@ -1,0 +1,142 @@
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { App } from "./App";
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("App shell", () => {
+  it("shows WakeBanner after 3s delay when a request stalls (fake timers)", async () => {
+    vi.useFakeTimers();
+
+    const resolvers: Array<(res: Response) => void> = [];
+    const fetchMock = vi.fn<typeof fetch>(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolvers.push(resolve);
+        }),
+    );
+
+    render(<App clientConfig={{ fetchFn: fetchMock }} />);
+
+    expect(screen.queryByText(/Waking up simulation engine/i)).not.toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2999);
+    });
+    expect(screen.queryByText(/Waking up simulation engine/i)).not.toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(screen.getByText(/Waking up simulation engine \(~30-60s\)\.\.\./i)).toBeInTheDocument();
+
+    await act(async () => {
+      resolvers[0]?.(
+        jsonResponse({
+          status: "ok",
+          version: "0.1.0",
+          engine_version: "11.1.2",
+          default_mode: "sandbox",
+          live_available: false,
+        }),
+      );
+    });
+
+    expect(screen.queryByText(/Waking up simulation engine/i)).not.toBeInTheDocument();
+  });
+
+  it("renders backend-unreachable, not-synced, and no-multivariate EmptyState variants", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new Error("connect ECONNREFUSED"))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: "ok",
+          version: "0.1.0",
+          engine_version: "11.1.2",
+          default_mode: "sandbox",
+          live_available: false,
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          snapshot_id: "snap-empty",
+          source: "sandbox",
+          fetched_at: "2026-11-28T10:00:00Z",
+          environment_name: "Empty Env",
+          features: [],
+          segments: [],
+          multivariate_flags: [],
+          lint: [],
+        }),
+      );
+
+    render(<App clientConfig={{ fetchFn: fetchMock }} />);
+
+    expect(await screen.findByTestId("empty-state-backend-unreachable")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /retry connection/i }));
+    const notSynced = await screen.findByTestId("empty-state-not-synced");
+    await user.click(within(notSynced).getByRole("button", { name: /sync from flagsmith/i }));
+    expect(await screen.findByTestId("empty-state-no-multivariate")).toBeInTheDocument();
+  });
+
+  it("supports keyboard navigation across the three tabs with proper ARIA roles", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      jsonResponse({
+        status: "ok",
+        version: "0.1.0",
+        engine_version: "11.1.2",
+        default_mode: "sandbox",
+        live_available: false,
+      }),
+    );
+
+    render(<App clientConfig={{ fetchFn: fetchMock }} />);
+
+    const flowTab = await screen.findByRole("tab", { name: "Population Flow" });
+    const overlapTab = screen.getByRole("tab", { name: "Overlap Exposure" });
+    const whatIfTab = screen.getByRole("tab", { name: "What-If Lab" });
+
+    expect(flowTab).toHaveAttribute("aria-selected", "true");
+    expect(overlapTab).toHaveAttribute("aria-selected", "false");
+
+    flowTab.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(overlapTab).toHaveFocus();
+    expect(overlapTab).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("tabpanel")).toHaveAttribute(
+      "aria-labelledby",
+      overlapTab.id,
+    );
+
+    await user.keyboard("{End}");
+    expect(whatIfTab).toHaveFocus();
+    expect(whatIfTab).toHaveAttribute("aria-selected", "true");
+
+    await user.keyboard("{ArrowRight}");
+    expect(flowTab).toHaveFocus();
+    expect(flowTab).toHaveAttribute("aria-selected", "true");
+
+    await user.keyboard("{ArrowLeft}");
+    expect(whatIfTab).toHaveFocus();
+    expect(whatIfTab).toHaveAttribute("aria-selected", "true");
+
+    await user.keyboard("{Home}");
+    expect(flowTab).toHaveFocus();
+    expect(flowTab).toHaveAttribute("aria-selected", "true");
+  });
+});
