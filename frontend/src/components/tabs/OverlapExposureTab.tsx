@@ -1,8 +1,9 @@
 import { EmptyState } from "../EmptyState";
+import { OverlapHeatmap } from "../OverlapHeatmap";
 import { useAppState } from "../../state/appState";
 
 export default function OverlapExposureTab() {
-  const { state, checkHealth, runSync, runSimulation } = useAppState();
+  const { state, checkHealth, runSync, runSimulation, setActiveTab } = useAppState();
 
   if (state.healthStatus === "error" && !state.snapshot) {
     return (
@@ -30,7 +31,8 @@ export default function OverlapExposureTab() {
     );
   }
 
-  if (state.snapshot.multivariate_flags?.length === 0) {
+  const mvCount = state.snapshot.multivariate_flags?.length ?? 0;
+  if (mvCount === 0) {
     return <EmptyState variant="no-multivariate" />;
   }
 
@@ -47,13 +49,20 @@ export default function OverlapExposureTab() {
     );
   }
 
-  const matrixSize = state.simulation.overlap.flags?.length ?? 0;
+  const overlapFlags = state.simulation.overlap.flags ?? [];
+  if (overlapFlags.length === 0) {
+    return <EmptyState variant="no-multivariate" />;
+  }
 
-  return (
-    <EmptyState
-      variant="phase-placeholder"
-      title="Overlap Exposure Heatmap — Phase 5 placeholder"
-      description={`Computed ${matrixSize}×${matrixSize} overlap exposure matrix (threshold ${state.simulation.overlap.threshold}%) for ${state.simulation.cohort_summary.size.toLocaleString()} synthetic population users. Interactive heatmap and sample user drawer will render here in Phase 5.`}
-    />
-  );
+  if (overlapFlags.length === 1) {
+    return (
+      <EmptyState
+        variant="single-multivariate"
+        actionLabel="View in Population Flow"
+        onAction={() => setActiveTab("population-flow")}
+      />
+    );
+  }
+
+  return <OverlapHeatmap overlap={state.simulation.overlap} />;
 }

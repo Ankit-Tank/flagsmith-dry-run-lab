@@ -77,6 +77,16 @@ describe("ConnectionBar", () => {
       .mockResolvedValueOnce(
         jsonResponse({
           snapshot_id: "snap-abc",
+          timing_ms: 99.1,
+          cohort_summary: { size: 25000, seed: 42, profile: "default", segment_counts: {} },
+          sankey: {},
+          overlap: { flags: [], cells: {}, threshold: 15 },
+          lint: [],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          snapshot_id: "snap-abc",
           timing_ms: 123.45,
           cohort_summary: { size: 25000, seed: 42, profile: "default", segment_counts: {} },
           sankey: {},
@@ -86,7 +96,7 @@ describe("ConnectionBar", () => {
       );
 
     render(
-      <AppProvider clientConfig={{ fetchFn: fetchMock }}>
+      <AppProvider clientConfig={{ fetchFn: fetchMock }} autoSyncSandbox={false}>
         <ConnectionBar />
       </AppProvider>,
     );

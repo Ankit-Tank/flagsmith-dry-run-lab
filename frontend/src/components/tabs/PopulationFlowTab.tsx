@@ -1,4 +1,5 @@
 import { EmptyState } from "../EmptyState";
+import { SankeyFlow } from "../SankeyFlow";
 import { useAppState } from "../../state/appState";
 
 export default function PopulationFlowTab() {
@@ -30,7 +31,7 @@ export default function PopulationFlowTab() {
     );
   }
 
-  if (state.snapshot.multivariate_flags?.length === 0) {
+  if ((state.snapshot.multivariate_flags?.length ?? 0) === 0) {
     return <EmptyState variant="no-multivariate" />;
   }
 
@@ -47,13 +48,14 @@ export default function PopulationFlowTab() {
     );
   }
 
-  const flagCount = Object.keys(state.simulation.sankey ?? {}).length;
+  if (Object.keys(state.simulation.sankey ?? {}).length === 0) {
+    return <EmptyState variant="no-multivariate" />;
+  }
 
   return (
-    <EmptyState
-      variant="phase-placeholder"
-      title="Population Flow (Sankey) — Phase 5 placeholder"
-      description={`Simulated ${state.simulation.cohort_summary.size.toLocaleString()} synthetic population users across ${flagCount} multivariate flag(s) in ${state.simulation.timing_ms.toFixed(2)} ms. Cohort → Segment → Variant Sankey chart will render here in Phase 5.`}
+    <SankeyFlow
+      simulation={state.simulation}
+      multivariateFlags={state.snapshot.multivariate_flags ?? []}
     />
   );
 }

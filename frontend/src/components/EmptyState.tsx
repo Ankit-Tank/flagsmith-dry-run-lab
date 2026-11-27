@@ -1,6 +1,7 @@
 export type EmptyStateVariant =
   | "not-synced"
   | "no-multivariate"
+  | "single-multivariate"
   | "backend-unreachable"
   | "not-simulated"
   | "phase-placeholder";
@@ -28,7 +29,13 @@ const VARIANT_DEFAULTS: Record<
     badge: "NO MULTIVARIATE FLAGS",
     title: "No multivariate flags found",
     description:
-      "The synced environment contains no multivariate experiments. Add a multivariate flag in Flagsmith or switch to Sandbox mode to explore the demo scenario.",
+      "The synced environment has no multivariate experiments. To create one in Flagsmith, open a feature, add multivariate variation options with percentage allocations totaling 100% or less (control receives the remainder), or switch to Sandbox mode to explore the demo scenario.",
+  },
+  "single-multivariate": {
+    badge: "NEED 2+ EXPERIMENTS",
+    title: "Overlap needs at least two multivariate flags",
+    description:
+      "Only one multivariate experiment is present in this environment. Overlap exposure measures users exposed to non-control variants of two experiments at the same time—inspect this flag in Population Flow, or add a second multivariate flag.",
   },
   "backend-unreachable": {
     badge: "BACKEND UNREACHABLE",

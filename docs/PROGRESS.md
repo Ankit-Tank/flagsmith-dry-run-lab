@@ -143,7 +143,43 @@ npm run typecheck
 npm run test -- --run
 npm run build
 ```
-- [ ] **Phase 5: Sankey+Heatmap**
+- [x] **Phase 5: Sankey+Heatmap**
+  - [x] `frontend/package.json` & `frontend/vite.config.ts` (`react-plotly.js@4.1.0` + `plotly.js-dist-min@4.3.1` pinned; `plotly-vendor` split into async chunk and excluded from `index.html` modulepreloads)
+  - [x] `frontend/src/components/PlotlyChart.tsx` & `PlotlyPlot.tsx` (lazy-loaded Plotly wrapper with dark theme tokens, responsive `ResizeObserver` handling, skeleton fallback, and `sr-only` text-alternative slot)
+  - [x] `frontend/src/utils/variantColors.ts` & `frontend/src/utils/formatters.ts` (consistent per-variant color palette with neutral gray `control`, `"XX.X% - N,NNN users"` and `"+X.X pp"` formatters, label truncation)
+  - [x] `frontend/src/components/SankeyFlow.tsx` & `PopulationFlowTab.tsx` (flag selector, 3-column `Cohort → Matched segment → Variant` Sankey, `"Highlight anomalies"` toggle, segment attribution caption, Target vs Observed table with sampling-noise guidance)
+  - [x] `frontend/src/components/OverlapHeatmap.tsx`, `UserDrawer.tsx` & `OverlapExposureTab.tsx` (`N × N` heatmap with amber-to-red risk scale, client-side `1–60%` threshold slider, `"Collision risk"` callouts, distinct diagonal own-exposure cells, accessible matrix table, and `aria-modal` right-side drawer with focus trap, `Escape` close, and focus restoration)
+  - [x] `frontend/src/state/AppContext.tsx`, `App.tsx` & `EmptyState.tsx` (automatic Sandbox sync on initial load + automatic simulation after Sandbox sync, plus `no-multivariate` creation instructions and `1×1` `single-multivariate` guidance)
+  - [x] Verification: `eslint .` & `tsc --noEmit` clean; Vitest `22 passed` across 9 files (using captured backend fixture `frontend/src/test/fixtures/sandbox_simulate.json`); `vite build` clean (`index` initial JS chunk `163.19 kB` / `52.07 kB` gzip; `plotly-vendor` lazy chunk `4,800.21 kB` / `1,490.06 kB` gzip); backend `ruff` clean & `53 passed`
+
+### Phase 5 Walkthrough & Demo Moment Commands
+
+Start the backend (`port 8005`) and frontend (`port 3000`) in two terminals:
+
+```powershell
+# Terminal 1 — backend (from repo root)
+cd backend
+.\.venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8005
+
+# Terminal 2 — frontend dev server (from repo root)
+cd frontend
+npm run dev
+```
+
+To inspect the **demo moment** (`checkout_flow` × `pricing_layout` glowing overlap cell):
+1. Open `http://localhost:3000` in your browser.
+2. Because Sandbox mode is active by default, the app automatically calls `/health` → `/sync` → `/simulate` (`10,000` synthetic users, seed `42`, `default` profile) so **Population Flow** renders immediately for `checkout_flow` (showing `enterprise_users` overriding `1,501` users to `variant_a` with `+11.8 pp` deviation).
+3. Click the **Overlap Exposure** tab to view the `3 × 3` heatmap. At the default `15%` threshold, the `checkout_flow × pricing_layout` cell glows amber-red at **`29.4% - 2,937 users`** (exact `29.37%`), and **Collision risk** flags all 3 pairs.
+4. Drag the **Risk threshold** slider to `28%` to isolate `checkout_flow × pricing_layout` client-side (zero API calls), then click that cell (or **Inspect 5 users**) to open the **UserDrawer** showing colliding synthetic users such as `user_42_10` (`plan: enterprise`, `country: IN-BOM`, `checkout_flow: variant_a`, `pricing_layout: variant_b`). Press `Escape` to close the drawer and return focus to the cell.
+5. Verify all checks and production bundle sizes:
+
+```powershell
+cd frontend
+npm run lint
+npm run typecheck
+npm run test -- --run
+npm run build
+```
 - [ ] **Phase 6: What-If Lab**
 - [ ] **Phase 7: Docker one-command**
 - [ ] **Phase 8: Hardening+Benchmarks**

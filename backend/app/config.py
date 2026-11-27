@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     FLAGSMITH_SERVER_KEY_FILE: Path | None = None
     FLAGSMITH_ALLOWED_INSECURE_HOSTS: Annotated[list[str], NoDecode] = Field(default_factory=list)
     ALLOWED_ORIGINS: Annotated[list[str], NoDecode] = Field(
-        default_factory=lambda: ["http://localhost:3000"]
+        default_factory=lambda: ["http://localhost:3000", "http://127.0.0.1:3000"]
     )
     MAX_COHORT_SIZE: int = Field(default=25000, ge=100, le=25000)
     SNAPSHOT_TTL_SECONDS: int = Field(default=900, ge=1)

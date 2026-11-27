@@ -12,6 +12,7 @@ import {
   type ApiClientConfig,
   type CohortProfile,
   type SourceMode,
+  type SyncResponse,
 } from "../api/client";
 import {
   AppContext,
@@ -28,15 +29,20 @@ export interface AppProviderProps {
   children: ReactNode;
   clientConfig?: Omit<ApiClientConfig, "onWakingChange">;
   autoCheckHealth?: boolean;
+  autoSyncSandbox?: boolean;
 }
 
 export function AppProvider({
   children,
   clientConfig,
   autoCheckHealth = true,
+  autoSyncSandbox = true,
 }: AppProviderProps) {
   const [state, dispatch] = useReducer(appReducer, initialAppState);
   const mountedRef = useRef(true);
+  const didAutoSyncRef = useRef(false);
+  const cohortRef = useRef(state.cohort);
+  cohortRef.current = state.cohort;
   const baseUrl = clientConfig?.baseUrl;
   const fetchFn = clientConfig?.fetchFn;
   const timeoutMs = clientConfig?.timeoutMs;
@@ -125,12 +131,54 @@ export function AppProvider({
     dispatch({ type: "SET_COHORT_PROFILE", profile });
   }, []);
 
+  const simulateSnapshot = useCallback(
+    async (snapshot: SyncResponse, modeForResync: SourceMode) => {
+      dispatch({ type: "SIMULATE_START" });
+      try {
+        const res = await api.simulate(
+          {
+            snapshot_id: snapshot.snapshot_id,
+            cohort: cohortRef.current,
+          },
+          {
+            mode: modeForResync,
+            onResync: (fresh) => {
+              if (mountedRef.current) {
+                dispatch({ type: "RESYNC_OBSERVED", payload: fresh });
+              }
+            },
+          },
+        );
+        if (mountedRef.current) {
+          dispatch({ type: "SIMULATE_SUCCESS", payload: res });
+        }
+      } catch (err: unknown) {
+        if (mountedRef.current) {
+          const apiErr =
+            err instanceof ApiError
+              ? err
+              : new ApiError({
+                  code: "simulate_failed",
+                  message: "Simulation failed.",
+                  status: 0,
+                });
+          dispatch({ type: "SIMULATE_ERROR", error: apiErr });
+        }
+      }
+    },
+    [api],
+  );
+
   const runSync = useCallback(async () => {
     dispatch({ type: "SYNC_START" });
     try {
       const res = await api.sync(state.mode);
-      if (mountedRef.current) {
-        dispatch({ type: "SYNC_SUCCESS", payload: res });
+      if (!mountedRef.current) {
+        return;
+      }
+      dispatch({ type: "SYNC_SUCCESS", payload: res });
+      if (res.source === "sandbox" && (res.multivariate_flags?.length ?? 0) > 0) {
+        await simulateSnapshot(res, "sandbox");
       }
     } catch (err: unknown) {
       if (mountedRef.current) {
@@ -145,45 +193,28 @@ export function AppProvider({
         dispatch({ type: "SYNC_ERROR", error: apiErr });
       }
     }
-  }, [api, state.mode]);
+  }, [api, simulateSnapshot, state.mode]);
 
   const runSimulation = useCallback(async () => {
     if (!state.snapshot) {
       return;
     }
-    dispatch({ type: "SIMULATE_START" });
-    try {
-      const res = await api.simulate(
-        {
-          snapshot_id: state.snapshot.snapshot_id,
-          cohort: state.cohort,
-        },
-        {
-          mode: state.mode,
-          onResync: (fresh) => {
-            if (mountedRef.current) {
-              dispatch({ type: "RESYNC_OBSERVED", payload: fresh });
-            }
-          },
-        },
-      );
-      if (mountedRef.current) {
-        dispatch({ type: "SIMULATE_SUCCESS", payload: res });
-      }
-    } catch (err: unknown) {
-      if (mountedRef.current) {
-        const apiErr =
-          err instanceof ApiError
-            ? err
-            : new ApiError({
-                code: "simulate_failed",
-                message: "Simulation failed.",
-                status: 0,
-              });
-        dispatch({ type: "SIMULATE_ERROR", error: apiErr });
-      }
+    await simulateSnapshot(state.snapshot, state.mode);
+  }, [simulateSnapshot, state.mode, state.snapshot]);
+
+  useEffect(() => {
+    if (
+      !autoSyncSandbox ||
+      didAutoSyncRef.current ||
+      state.healthStatus !== "ready" ||
+      state.mode !== "sandbox" ||
+      state.snapshot !== null
+    ) {
+      return;
     }
-  }, [api, state.cohort, state.mode, state.snapshot]);
+    didAutoSyncRef.current = true;
+    void runSync();
+  }, [autoSyncSandbox, runSync, state.healthStatus, state.mode, state.snapshot]);
 
   const setActiveTab = useCallback((tab: LabTabId) => {
     dispatch({ type: "SET_TAB", tab });

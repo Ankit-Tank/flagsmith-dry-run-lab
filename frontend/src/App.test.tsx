@@ -1,6 +1,23 @@
+import type { ReactNode } from "react";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import sandboxFixture from "./test/fixtures/sandbox_simulate.json";
+
+vi.mock("./components/PlotlyChart", () => ({
+  PlotlyChart: ({
+    ariaLabel,
+    textAlternative,
+  }: {
+    ariaLabel: string;
+    textAlternative: ReactNode;
+  }) => (
+    <div data-testid="mock-plotly-chart" aria-label={ariaLabel}>
+      <div data-testid="plotly-text-alternative">{textAlternative}</div>
+    </div>
+  ),
+}));
+
 import { App } from "./App";
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -83,7 +100,7 @@ describe("App shell", () => {
         }),
       );
 
-    render(<App clientConfig={{ fetchFn: fetchMock }} />);
+    render(<App clientConfig={{ fetchFn: fetchMock }} autoSyncSandbox={false} />);
 
     expect(await screen.findByTestId("empty-state-backend-unreachable")).toBeInTheDocument();
 
@@ -91,6 +108,70 @@ describe("App shell", () => {
     const notSynced = await screen.findByTestId("empty-state-not-synced");
     await user.click(within(notSynced).getByRole("button", { name: /sync from flagsmith/i }));
     expect(await screen.findByTestId("empty-state-no-multivariate")).toBeInTheDocument();
+  });
+
+  it("auto-syncs and auto-simulates in Sandbox mode on first load so views are populated", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: "ok",
+          version: "0.1.0",
+          engine_version: "11.1.2",
+          default_mode: "sandbox",
+          live_available: false,
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse(sandboxFixture.sync))
+      .mockResolvedValueOnce(jsonResponse(sandboxFixture.simulate));
+
+    render(<App clientConfig={{ fetchFn: fetchMock }} />);
+
+    expect(
+      await screen.findByLabelText(
+        "Population flow Sankey diagram for checkout_flow",
+        {},
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Overlap Exposure" }));
+    expect(
+      await screen.findByLabelText(
+        "Overlap exposure heatmap across multivariate flags",
+        {},
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("29.4% - 2,937 users").length).toBeGreaterThan(0);
+  });
+
+  it("shows not-simulated EmptyState after Live sync before running simulation", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: "ok",
+          version: "0.1.0",
+          engine_version: "11.1.2",
+          default_mode: "live",
+          live_available: true,
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          ...sandboxFixture.sync,
+          source: "live",
+        }),
+      );
+
+    render(<App clientConfig={{ fetchFn: fetchMock }} />);
+
+    const notSynced = await screen.findByTestId("empty-state-not-synced");
+    await user.click(within(notSynced).getByRole("button", { name: /sync from flagsmith/i }));
+    expect(await screen.findByTestId("empty-state-not-simulated")).toBeInTheDocument();
   });
 
   it("supports keyboard navigation across the three tabs with proper ARIA roles", async () => {
@@ -105,7 +186,7 @@ describe("App shell", () => {
       }),
     );
 
-    render(<App clientConfig={{ fetchFn: fetchMock }} />);
+    render(<App clientConfig={{ fetchFn: fetchMock }} autoSyncSandbox={false} />);
 
     const flowTab = await screen.findByRole("tab", { name: "Population Flow" });
     const overlapTab = screen.getByRole("tab", { name: "Overlap Exposure" });

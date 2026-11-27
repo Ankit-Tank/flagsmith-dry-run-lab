@@ -12,6 +12,14 @@ export type CohortSpec = components["schemas"]["CohortSpec"];
 export type CohortSummary = components["schemas"]["CohortSummary"];
 export type LintFinding = components["schemas"]["LintFinding"];
 export type DraftChange = components["schemas"]["DraftChange"];
+export type MultivariateFlagSummary = components["schemas"]["MultivariateFlagSummary"];
+export type SankeyNode = components["schemas"]["SankeyNode"];
+export type SankeyLink = components["schemas"]["SankeyLink"];
+export type SankeyAnomaly = components["schemas"]["SankeyAnomaly"];
+export type SankeyData = components["schemas"]["SankeyData"];
+export type SampleUser = components["schemas"]["SampleUser"];
+export type OverlapCell = components["schemas"]["OverlapCell"];
+export type OverlapMatrix = components["schemas"]["OverlapMatrix"];
 export type SourceMode = HealthResponse["default_mode"];
 export type CohortProfile = CohortSpec["profile"];
 export type LintSeverity = LintFinding["severity"];
@@ -91,8 +99,12 @@ export const REQUEST_TIMEOUT_MS = 30_000;
 export const WAKE_THRESHOLD_MS = 3_000;
 
 export function resolveApiBaseUrl(override?: string): string {
-  const raw = override ?? import.meta.env.VITE_API_BASE_URL ?? DEFAULT_BASE_URL;
-  return raw.trim().replace(/\/+$/, "") || DEFAULT_BASE_URL;
+  const fallbackBaseUrl =
+    typeof window !== "undefined" && window.location.hostname === "127.0.0.1"
+      ? "http://127.0.0.1:8005"
+      : DEFAULT_BASE_URL;
+  const raw = override ?? import.meta.env.VITE_API_BASE_URL ?? fallbackBaseUrl;
+  return raw.trim().replace(/\/+$/, "") || fallbackBaseUrl;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

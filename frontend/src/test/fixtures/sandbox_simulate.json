@@ -1,0 +1,1253 @@
+{
+  "sync": {
+    "snapshot_id": "a01ba973e7669596",
+    "source": "sandbox",
+    "fetched_at": "2026-11-27T23:14:47.749206Z",
+    "environment_name": "Dry-Run Lab Sandbox",
+    "features": [
+      {
+        "id": 1,
+        "name": "checkout_flow",
+        "enabled": true,
+        "is_multivariate": true,
+        "variation_keys": [
+          "variant_a",
+          "variant_b"
+        ],
+        "default_value": "control"
+      },
+      {
+        "id": 2,
+        "name": "pricing_layout",
+        "enabled": true,
+        "is_multivariate": true,
+        "variation_keys": [
+          "variant_a",
+          "variant_b"
+        ],
+        "default_value": "control"
+      },
+      {
+        "id": 3,
+        "name": "onboarding_tour",
+        "enabled": true,
+        "is_multivariate": true,
+        "variation_keys": [
+          "variant_a"
+        ],
+        "default_value": "control"
+      },
+      {
+        "id": 4,
+        "name": "dark_mode_v2",
+        "enabled": false,
+        "is_multivariate": false,
+        "variation_keys": [],
+        "default_value": "disabled"
+      }
+    ],
+    "segments": [
+      {
+        "id": 101,
+        "name": "enterprise_users",
+        "rule_count": 1,
+        "override_count": 1
+      },
+      {
+        "id": 102,
+        "name": "india_tier1",
+        "rule_count": 1,
+        "override_count": 1
+      },
+      {
+        "id": 103,
+        "name": "mobile_ios",
+        "rule_count": 1,
+        "override_count": 1
+      },
+      {
+        "id": 104,
+        "name": "beta_testers",
+        "rule_count": 1,
+        "override_count": 0
+      }
+    ],
+    "multivariate_flags": [
+      {
+        "name": "checkout_flow",
+        "enabled": true,
+        "control_value": "control",
+        "control_weight": 50.0,
+        "variations": [
+          {
+            "key": "variant_a",
+            "value": "variant_a",
+            "weight": 25.0
+          },
+          {
+            "key": "variant_b",
+            "value": "variant_b",
+            "weight": 25.0
+          }
+        ],
+        "segment_overrides": [
+          "enterprise_users"
+        ]
+      },
+      {
+        "name": "pricing_layout",
+        "enabled": true,
+        "control_value": "control",
+        "control_weight": 70.0,
+        "variations": [
+          {
+            "key": "variant_a",
+            "value": "variant_a",
+            "weight": 15.0
+          },
+          {
+            "key": "variant_b",
+            "value": "variant_b",
+            "weight": 15.0
+          }
+        ],
+        "segment_overrides": [
+          "india_tier1"
+        ]
+      },
+      {
+        "name": "onboarding_tour",
+        "enabled": true,
+        "control_value": "control",
+        "control_weight": 80.0,
+        "variations": [
+          {
+            "key": "variant_a",
+            "value": "variant_a",
+            "weight": 20.0
+          }
+        ],
+        "segment_overrides": [
+          "mobile_ios"
+        ]
+      }
+    ],
+    "lint": []
+  },
+  "simulate": {
+    "snapshot_id": "a01ba973e7669596",
+    "timing_ms": 653.31,
+    "cohort_summary": {
+      "size": 10000,
+      "seed": 42,
+      "profile": "default",
+      "segment_counts": {
+        "beta_testers": 6284,
+        "enterprise_users": 1501,
+        "india_tier1": 2576,
+        "mobile_ios": 2973
+      }
+    },
+    "sankey": {
+      "checkout_flow": {
+        "flag": "checkout_flow",
+        "total_users": 10000,
+        "nodes": [
+          {
+            "id": "cohort",
+            "label": "Cohort (10000)",
+            "level": "cohort"
+          },
+          {
+            "id": "segment:enterprise_users",
+            "label": "enterprise_users",
+            "level": "segment"
+          },
+          {
+            "id": "segment:No segment (split)",
+            "label": "No segment (split)",
+            "level": "segment"
+          },
+          {
+            "id": "variant:control",
+            "label": "control",
+            "level": "variant"
+          },
+          {
+            "id": "variant:variant_a",
+            "label": "variant_a",
+            "level": "variant"
+          },
+          {
+            "id": "variant:variant_b",
+            "label": "variant_b",
+            "level": "variant"
+          }
+        ],
+        "links": [
+          {
+            "source": "cohort",
+            "target": "segment:enterprise_users",
+            "value": 1501
+          },
+          {
+            "source": "cohort",
+            "target": "segment:No segment (split)",
+            "value": 8499
+          },
+          {
+            "source": "segment:enterprise_users",
+            "target": "variant:variant_a",
+            "value": 1501
+          },
+          {
+            "source": "segment:No segment (split)",
+            "target": "variant:control",
+            "value": 4217
+          },
+          {
+            "source": "segment:No segment (split)",
+            "target": "variant:variant_a",
+            "value": 2177
+          },
+          {
+            "source": "segment:No segment (split)",
+            "target": "variant:variant_b",
+            "value": 2105
+          }
+        ],
+        "target_weights": {
+          "control": 50.0,
+          "variant_a": 25.0,
+          "variant_b": 25.0
+        },
+        "observed_weights": {
+          "control": 42.17,
+          "variant_a": 36.78,
+          "variant_b": 21.05
+        },
+        "deviation_pct": {
+          "control": -7.83,
+          "variant_a": 11.78,
+          "variant_b": -3.95
+        },
+        "anomalies": [
+          {
+            "code": "OVERRIDE_LARGE_SHARE",
+            "variant": null,
+            "segment": "enterprise_users",
+            "message": "Override 'enterprise_users' captures 15.01% of cohort (25.96% of exposed traffic)."
+          },
+          {
+            "code": "DEVIATION_EXPLAINED_BY_OVERRIDE",
+            "variant": "control",
+            "segment": "enterprise_users",
+            "message": "'control' deviates -7.83 pp from target; explained by override(s): enterprise_users."
+          },
+          {
+            "code": "DEVIATION_EXPLAINED_BY_OVERRIDE",
+            "variant": "variant_a",
+            "segment": "enterprise_users",
+            "message": "'variant_a' deviates +11.78 pp from target; explained by override(s): enterprise_users."
+          },
+          {
+            "code": "DEVIATION_EXPLAINED_BY_OVERRIDE",
+            "variant": "variant_b",
+            "segment": "enterprise_users",
+            "message": "'variant_b' deviates -3.95 pp from target; explained by override(s): enterprise_users."
+          }
+        ]
+      },
+      "pricing_layout": {
+        "flag": "pricing_layout",
+        "total_users": 10000,
+        "nodes": [
+          {
+            "id": "cohort",
+            "label": "Cohort (10000)",
+            "level": "cohort"
+          },
+          {
+            "id": "segment:india_tier1",
+            "label": "india_tier1",
+            "level": "segment"
+          },
+          {
+            "id": "segment:No segment (split)",
+            "label": "No segment (split)",
+            "level": "segment"
+          },
+          {
+            "id": "variant:control",
+            "label": "control",
+            "level": "variant"
+          },
+          {
+            "id": "variant:variant_a",
+            "label": "variant_a",
+            "level": "variant"
+          },
+          {
+            "id": "variant:variant_b",
+            "label": "variant_b",
+            "level": "variant"
+          }
+        ],
+        "links": [
+          {
+            "source": "cohort",
+            "target": "segment:india_tier1",
+            "value": 2576
+          },
+          {
+            "source": "cohort",
+            "target": "segment:No segment (split)",
+            "value": 7424
+          },
+          {
+            "source": "segment:india_tier1",
+            "target": "variant:variant_b",
+            "value": 2576
+          },
+          {
+            "source": "segment:No segment (split)",
+            "target": "variant:control",
+            "value": 5241
+          },
+          {
+            "source": "segment:No segment (split)",
+            "target": "variant:variant_a",
+            "value": 1107
+          },
+          {
+            "source": "segment:No segment (split)",
+            "target": "variant:variant_b",
+            "value": 1076
+          }
+        ],
+        "target_weights": {
+          "control": 70.0,
+          "variant_a": 15.0,
+          "variant_b": 15.0
+        },
+        "observed_weights": {
+          "control": 52.41,
+          "variant_a": 11.07,
+          "variant_b": 36.52
+        },
+        "deviation_pct": {
+          "control": -17.59,
+          "variant_a": -3.93,
+          "variant_b": 21.52
+        },
+        "anomalies": [
+          {
+            "code": "OVERRIDE_LARGE_SHARE",
+            "variant": null,
+            "segment": "india_tier1",
+            "message": "Override 'india_tier1' captures 25.76% of cohort (54.13% of exposed traffic)."
+          },
+          {
+            "code": "DEVIATION_EXPLAINED_BY_OVERRIDE",
+            "variant": "control",
+            "segment": "india_tier1",
+            "message": "'control' deviates -17.59 pp from target; explained by override(s): india_tier1."
+          },
+          {
+            "code": "DEVIATION_EXPLAINED_BY_OVERRIDE",
+            "variant": "variant_a",
+            "segment": "india_tier1",
+            "message": "'variant_a' deviates -3.93 pp from target; explained by override(s): india_tier1."
+          },
+          {
+            "code": "DEVIATION_EXPLAINED_BY_OVERRIDE",
+            "variant": "variant_b",
+            "segment": "india_tier1",
+            "message": "'variant_b' deviates +21.52 pp from target; explained by override(s): india_tier1."
+          }
+        ]
+      },
+      "onboarding_tour": {
+        "flag": "onboarding_tour",
+        "total_users": 10000,
+        "nodes": [
+          {
+            "id": "cohort",
+            "label": "Cohort (10000)",
+            "level": "cohort"
+          },
+          {
+            "id": "segment:mobile_ios",
+            "label": "mobile_ios",
+            "level": "segment"
+          },
+          {
+            "id": "segment:No segment (split)",
+            "label": "No segment (split)",
+            "level": "segment"
+          },
+          {
+            "id": "variant:control",
+            "label": "control",
+            "level": "variant"
+          },
+          {
+            "id": "variant:variant_a",
+            "label": "variant_a",
+            "level": "variant"
+          }
+        ],
+        "links": [
+          {
+            "source": "cohort",
+            "target": "segment:mobile_ios",
+            "value": 2973
+          },
+          {
+            "source": "cohort",
+            "target": "segment:No segment (split)",
+            "value": 7027
+          },
+          {
+            "source": "segment:mobile_ios",
+            "target": "variant:variant_a",
+            "value": 2973
+          },
+          {
+            "source": "segment:No segment (split)",
+            "target": "variant:control",
+            "value": 5648
+          },
+          {
+            "source": "segment:No segment (split)",
+            "target": "variant:variant_a",
+            "value": 1379
+          }
+        ],
+        "target_weights": {
+          "control": 80.0,
+          "variant_a": 20.0
+        },
+        "observed_weights": {
+          "control": 56.48,
+          "variant_a": 43.52
+        },
+        "deviation_pct": {
+          "control": -23.52,
+          "variant_a": 23.52
+        },
+        "anomalies": [
+          {
+            "code": "OVERRIDE_LARGE_SHARE",
+            "variant": null,
+            "segment": "mobile_ios",
+            "message": "Override 'mobile_ios' captures 29.73% of cohort (68.31% of exposed traffic)."
+          },
+          {
+            "code": "DEVIATION_EXPLAINED_BY_OVERRIDE",
+            "variant": "control",
+            "segment": "mobile_ios",
+            "message": "'control' deviates -23.52 pp from target; explained by override(s): mobile_ios."
+          },
+          {
+            "code": "DEVIATION_EXPLAINED_BY_OVERRIDE",
+            "variant": "variant_a",
+            "segment": "mobile_ios",
+            "message": "'variant_a' deviates +23.52 pp from target; explained by override(s): mobile_ios."
+          }
+        ]
+      }
+    },
+    "overlap": {
+      "flags": [
+        "checkout_flow",
+        "pricing_layout",
+        "onboarding_tour"
+      ],
+      "cells": {
+        "checkout_flow": {
+          "checkout_flow": {
+            "pct": 57.83,
+            "count": 5783,
+            "risk": false,
+            "sample_users": [
+              {
+                "identifier": "user_42_3",
+                "traits": {
+                  "country": "DE-BER",
+                  "plan": "free",
+                  "device": "android",
+                  "app_version": "2.7.0",
+                  "account_age_days": 226
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_b",
+                  "pricing_layout": "control",
+                  "onboarding_tour": "control"
+                }
+              },
+              {
+                "identifier": "user_42_8",
+                "traits": {
+                  "country": "GB-LON",
+                  "plan": "free",
+                  "device": "ios",
+                  "app_version": "2.6.1",
+                  "account_age_days": 592
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "control",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_9",
+                "traits": {
+                  "country": "GB-LON",
+                  "plan": "free",
+                  "device": "web",
+                  "app_version": "2.4.5",
+                  "account_age_days": 82
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_b",
+                  "pricing_layout": "control",
+                  "onboarding_tour": "control"
+                }
+              },
+              {
+                "identifier": "user_42_10",
+                "traits": {
+                  "country": "IN-BOM",
+                  "plan": "enterprise",
+                  "device": "ios",
+                  "app_version": "2.7.0",
+                  "account_age_days": 1481
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_12",
+                "traits": {
+                  "country": "GB-LON",
+                  "plan": "pro",
+                  "device": "web",
+                  "app_version": "2.3.1",
+                  "account_age_days": 976
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_b",
+                  "pricing_layout": "control",
+                  "onboarding_tour": "control"
+                }
+              }
+            ]
+          },
+          "pricing_layout": {
+            "pct": 29.37,
+            "count": 2937,
+            "risk": true,
+            "sample_users": [
+              {
+                "identifier": "user_42_10",
+                "traits": {
+                  "country": "IN-BOM",
+                  "plan": "enterprise",
+                  "device": "ios",
+                  "app_version": "2.7.0",
+                  "account_age_days": 1481
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_15",
+                "traits": {
+                  "country": "IN-BLR",
+                  "plan": "pro",
+                  "device": "android",
+                  "app_version": "3.0.0",
+                  "account_age_days": 674
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "control"
+                }
+              },
+              {
+                "identifier": "user_42_16",
+                "traits": {
+                  "country": "SG-SIN",
+                  "plan": "free",
+                  "device": "web",
+                  "app_version": "2.5.0",
+                  "account_age_days": 147
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_23",
+                "traits": {
+                  "country": "US-SFO",
+                  "plan": "free",
+                  "device": "web",
+                  "app_version": "2.4.5",
+                  "account_age_days": 513
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_a",
+                  "onboarding_tour": "control"
+                }
+              },
+              {
+                "identifier": "user_42_24",
+                "traits": {
+                  "country": "IN-BLR",
+                  "plan": "pro",
+                  "device": "android",
+                  "app_version": "2.6.1",
+                  "account_age_days": 1069
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "control"
+                }
+              }
+            ]
+          },
+          "onboarding_tour": {
+            "pct": 27.5,
+            "count": 2750,
+            "risk": true,
+            "sample_users": [
+              {
+                "identifier": "user_42_8",
+                "traits": {
+                  "country": "GB-LON",
+                  "plan": "free",
+                  "device": "ios",
+                  "app_version": "2.6.1",
+                  "account_age_days": 592
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "control",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_10",
+                "traits": {
+                  "country": "IN-BOM",
+                  "plan": "enterprise",
+                  "device": "ios",
+                  "app_version": "2.7.0",
+                  "account_age_days": 1481
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_16",
+                "traits": {
+                  "country": "SG-SIN",
+                  "plan": "free",
+                  "device": "web",
+                  "app_version": "2.5.0",
+                  "account_age_days": 147
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_30",
+                "traits": {
+                  "country": "IN-BLR",
+                  "plan": "enterprise",
+                  "device": "ios",
+                  "app_version": "3.0.0",
+                  "account_age_days": 1726
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_32",
+                "traits": {
+                  "country": "IN-BLR",
+                  "plan": "enterprise",
+                  "device": "ios",
+                  "app_version": "2.4.0",
+                  "account_age_days": 872
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              }
+            ]
+          }
+        },
+        "pricing_layout": {
+          "checkout_flow": {
+            "pct": 29.37,
+            "count": 2937,
+            "risk": true,
+            "sample_users": [
+              {
+                "identifier": "user_42_10",
+                "traits": {
+                  "country": "IN-BOM",
+                  "plan": "enterprise",
+                  "device": "ios",
+                  "app_version": "2.7.0",
+                  "account_age_days": 1481
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_15",
+                "traits": {
+                  "country": "IN-BLR",
+                  "plan": "pro",
+                  "device": "android",
+                  "app_version": "3.0.0",
+                  "account_age_days": 674
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "control"
+                }
+              },
+              {
+                "identifier": "user_42_16",
+                "traits": {
+                  "country": "SG-SIN",
+                  "plan": "free",
+                  "device": "web",
+                  "app_version": "2.5.0",
+                  "account_age_days": 147
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_23",
+                "traits": {
+                  "country": "US-SFO",
+                  "plan": "free",
+                  "device": "web",
+                  "app_version": "2.4.5",
+                  "account_age_days": 513
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_a",
+                  "onboarding_tour": "control"
+                }
+              },
+              {
+                "identifier": "user_42_24",
+                "traits": {
+                  "country": "IN-BLR",
+                  "plan": "pro",
+                  "device": "android",
+                  "app_version": "2.6.1",
+                  "account_age_days": 1069
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "control"
+                }
+              }
+            ]
+          },
+          "pricing_layout": {
+            "pct": 47.59,
+            "count": 4759,
+            "risk": false,
+            "sample_users": [
+              {
+                "identifier": "user_42_0",
+                "traits": {
+                  "country": "IN-DEL",
+                  "plan": "pro",
+                  "device": "web",
+                  "app_version": "2.3.1",
+                  "account_age_days": 315
+                },
+                "assigned_variants": {
+                  "checkout_flow": "control",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "control"
+                }
+              },
+              {
+                "identifier": "user_42_1",
+                "traits": {
+                  "country": "DE-BER",
+                  "plan": "pro",
+                  "device": "ios",
+                  "app_version": "2.4.0",
+                  "account_age_days": 894
+                },
+                "assigned_variants": {
+                  "checkout_flow": "control",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_4",
+                "traits": {
+                  "country": "SG-SIN",
+                  "plan": "free",
+                  "device": "web",
+                  "app_version": "2.3.1",
+                  "account_age_days": 715
+                },
+                "assigned_variants": {
+                  "checkout_flow": "control",
+                  "pricing_layout": "variant_a",
+                  "onboarding_tour": "control"
+                }
+              },
+              {
+                "identifier": "user_42_6",
+                "traits": {
+                  "country": "DE-BER",
+                  "plan": "free",
+                  "device": "web",
+                  "app_version": "2.6.1",
+                  "account_age_days": 271
+                },
+                "assigned_variants": {
+                  "checkout_flow": "control",
+                  "pricing_layout": "variant_a",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_10",
+                "traits": {
+                  "country": "IN-BOM",
+                  "plan": "enterprise",
+                  "device": "ios",
+                  "app_version": "2.7.0",
+                  "account_age_days": 1481
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              }
+            ]
+          },
+          "onboarding_tour": {
+            "pct": 22.24,
+            "count": 2224,
+            "risk": true,
+            "sample_users": [
+              {
+                "identifier": "user_42_1",
+                "traits": {
+                  "country": "DE-BER",
+                  "plan": "pro",
+                  "device": "ios",
+                  "app_version": "2.4.0",
+                  "account_age_days": 894
+                },
+                "assigned_variants": {
+                  "checkout_flow": "control",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_6",
+                "traits": {
+                  "country": "DE-BER",
+                  "plan": "free",
+                  "device": "web",
+                  "app_version": "2.6.1",
+                  "account_age_days": 271
+                },
+                "assigned_variants": {
+                  "checkout_flow": "control",
+                  "pricing_layout": "variant_a",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_10",
+                "traits": {
+                  "country": "IN-BOM",
+                  "plan": "enterprise",
+                  "device": "ios",
+                  "app_version": "2.7.0",
+                  "account_age_days": 1481
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_16",
+                "traits": {
+                  "country": "SG-SIN",
+                  "plan": "free",
+                  "device": "web",
+                  "app_version": "2.5.0",
+                  "account_age_days": 147
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_21",
+                "traits": {
+                  "country": "US-NYC",
+                  "plan": "free",
+                  "device": "web",
+                  "app_version": "2.6.1",
+                  "account_age_days": 12
+                },
+                "assigned_variants": {
+                  "checkout_flow": "control",
+                  "pricing_layout": "variant_a",
+                  "onboarding_tour": "variant_a"
+                }
+              }
+            ]
+          }
+        },
+        "onboarding_tour": {
+          "checkout_flow": {
+            "pct": 27.5,
+            "count": 2750,
+            "risk": true,
+            "sample_users": [
+              {
+                "identifier": "user_42_8",
+                "traits": {
+                  "country": "GB-LON",
+                  "plan": "free",
+                  "device": "ios",
+                  "app_version": "2.6.1",
+                  "account_age_days": 592
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "control",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_10",
+                "traits": {
+                  "country": "IN-BOM",
+                  "plan": "enterprise",
+                  "device": "ios",
+                  "app_version": "2.7.0",
+                  "account_age_days": 1481
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_16",
+                "traits": {
+                  "country": "SG-SIN",
+                  "plan": "free",
+                  "device": "web",
+                  "app_version": "2.5.0",
+                  "account_age_days": 147
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_30",
+                "traits": {
+                  "country": "IN-BLR",
+                  "plan": "enterprise",
+                  "device": "ios",
+                  "app_version": "3.0.0",
+                  "account_age_days": 1726
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_32",
+                "traits": {
+                  "country": "IN-BLR",
+                  "plan": "enterprise",
+                  "device": "ios",
+                  "app_version": "2.4.0",
+                  "account_age_days": 872
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              }
+            ]
+          },
+          "pricing_layout": {
+            "pct": 22.24,
+            "count": 2224,
+            "risk": true,
+            "sample_users": [
+              {
+                "identifier": "user_42_1",
+                "traits": {
+                  "country": "DE-BER",
+                  "plan": "pro",
+                  "device": "ios",
+                  "app_version": "2.4.0",
+                  "account_age_days": 894
+                },
+                "assigned_variants": {
+                  "checkout_flow": "control",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_6",
+                "traits": {
+                  "country": "DE-BER",
+                  "plan": "free",
+                  "device": "web",
+                  "app_version": "2.6.1",
+                  "account_age_days": 271
+                },
+                "assigned_variants": {
+                  "checkout_flow": "control",
+                  "pricing_layout": "variant_a",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_10",
+                "traits": {
+                  "country": "IN-BOM",
+                  "plan": "enterprise",
+                  "device": "ios",
+                  "app_version": "2.7.0",
+                  "account_age_days": 1481
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_16",
+                "traits": {
+                  "country": "SG-SIN",
+                  "plan": "free",
+                  "device": "web",
+                  "app_version": "2.5.0",
+                  "account_age_days": 147
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_21",
+                "traits": {
+                  "country": "US-NYC",
+                  "plan": "free",
+                  "device": "web",
+                  "app_version": "2.6.1",
+                  "account_age_days": 12
+                },
+                "assigned_variants": {
+                  "checkout_flow": "control",
+                  "pricing_layout": "variant_a",
+                  "onboarding_tour": "variant_a"
+                }
+              }
+            ]
+          },
+          "onboarding_tour": {
+            "pct": 43.52,
+            "count": 4352,
+            "risk": false,
+            "sample_users": [
+              {
+                "identifier": "user_42_1",
+                "traits": {
+                  "country": "DE-BER",
+                  "plan": "pro",
+                  "device": "ios",
+                  "app_version": "2.4.0",
+                  "account_age_days": 894
+                },
+                "assigned_variants": {
+                  "checkout_flow": "control",
+                  "pricing_layout": "variant_b",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_2",
+                "traits": {
+                  "country": "US-NYC",
+                  "plan": "free",
+                  "device": "web",
+                  "app_version": "2.6.1",
+                  "account_age_days": 28
+                },
+                "assigned_variants": {
+                  "checkout_flow": "control",
+                  "pricing_layout": "control",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_6",
+                "traits": {
+                  "country": "DE-BER",
+                  "plan": "free",
+                  "device": "web",
+                  "app_version": "2.6.1",
+                  "account_age_days": 271
+                },
+                "assigned_variants": {
+                  "checkout_flow": "control",
+                  "pricing_layout": "variant_a",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_7",
+                "traits": {
+                  "country": "US-SFO",
+                  "plan": "pro",
+                  "device": "ios",
+                  "app_version": "2.7.0",
+                  "account_age_days": 191
+                },
+                "assigned_variants": {
+                  "checkout_flow": "control",
+                  "pricing_layout": "control",
+                  "onboarding_tour": "variant_a"
+                }
+              },
+              {
+                "identifier": "user_42_8",
+                "traits": {
+                  "country": "GB-LON",
+                  "plan": "free",
+                  "device": "ios",
+                  "app_version": "2.6.1",
+                  "account_age_days": 592
+                },
+                "assigned_variants": {
+                  "checkout_flow": "variant_a",
+                  "pricing_layout": "control",
+                  "onboarding_tour": "variant_a"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "threshold": 15.0
+    },
+    "lint": [
+      {
+        "code": "SPLIT_DEVIATION_HIGH",
+        "severity": "info",
+        "flag": "checkout_flow",
+        "message": "Observed 'variant_a' share on 'checkout_flow' deviates by +11.78 pp from target, driven by segment override(s): enterprise_users.",
+        "fix_hint": "Disable the segment override in What-If Lab to inspect the pure environment split."
+      },
+      {
+        "code": "OVERRIDE_DOMINATES_TRAFFIC",
+        "severity": "warn",
+        "flag": "pricing_layout",
+        "message": "Segment override 'india_tier1' absorbs 54.1% of exposed experiment traffic on 'pricing_layout' (> 50% threshold).",
+        "fix_hint": "Confirm the override is intentional, or narrow/disable it in What-If Lab to preserve the environment split."
+      },
+      {
+        "code": "SPLIT_DEVIATION_HIGH",
+        "severity": "info",
+        "flag": "pricing_layout",
+        "message": "Observed 'variant_b' share on 'pricing_layout' deviates by +21.52 pp from target, driven by segment override(s): india_tier1.",
+        "fix_hint": "Disable the segment override in What-If Lab to inspect the pure environment split."
+      },
+      {
+        "code": "OVERRIDE_DOMINATES_TRAFFIC",
+        "severity": "warn",
+        "flag": "onboarding_tour",
+        "message": "Segment override 'mobile_ios' absorbs 68.3% of exposed experiment traffic on 'onboarding_tour' (> 50% threshold).",
+        "fix_hint": "Confirm the override is intentional, or narrow/disable it in What-If Lab to preserve the environment split."
+      },
+      {
+        "code": "SPLIT_DEVIATION_HIGH",
+        "severity": "info",
+        "flag": "onboarding_tour",
+        "message": "Observed 'control' share on 'onboarding_tour' deviates by -23.52 pp from target, driven by segment override(s): mobile_ios.",
+        "fix_hint": "Disable the segment override in What-If Lab to inspect the pure environment split."
+      }
+    ]
+  }
+}

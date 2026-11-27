@@ -131,11 +131,20 @@ export function LabShell() {
 export interface AppProps {
   clientConfig?: Omit<ApiClientConfig, "onWakingChange">;
   autoCheckHealth?: boolean;
+  autoSyncSandbox?: boolean;
 }
 
-export function App({ clientConfig, autoCheckHealth = true }: AppProps) {
+export function App({
+  clientConfig,
+  autoCheckHealth = true,
+  autoSyncSandbox = true,
+}: AppProps) {
   return (
-    <AppProvider clientConfig={clientConfig} autoCheckHealth={autoCheckHealth}>
+    <AppProvider
+      clientConfig={clientConfig}
+      autoCheckHealth={autoCheckHealth}
+      autoSyncSandbox={autoSyncSandbox}
+    >
       <LabShell />
     </AppProvider>
   );
