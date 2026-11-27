@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import logging
+import time
+from collections import Counter
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
@@ -12,11 +14,28 @@ import httpx
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.analytics import build_overlap_matrix, build_sankey, compute_diff, group_rows_by_flag
+from app.cohort import generate_cohort
 from app.config import Settings, get_settings
+from app.engine import evaluate_cohort, evaluate_cohort_with_segments
 from app.errors import AppError, register_exception_handlers
+from app.export_md import render_diff_markdown
 from app.flagsmith_client import fetch_environment_document
-from app.linter import lint_environment
-from app.schemas import HealthResponse, SyncRequest, SyncResponse
+from app.linter import lint_environment, lint_simulation
+from app.mutator import apply_draft
+from app.schemas import (
+    CohortSummary,
+    DiffRequest,
+    DiffResult,
+    EnvironmentSnapshot,
+    ExportMdResponse,
+    HealthResponse,
+    LintFinding,
+    SimulateRequest,
+    SimulateResponse,
+    SyncRequest,
+    SyncResponse,
+)
 from app.security import (
     BodySizeLimitMiddleware,
     InMemoryRateLimiter,
@@ -177,6 +196,130 @@ def create_app(
             multivariate_flags=snapshot.multivariate_flags,
             lint=snapshot.lint,
         )
+
+    async def _resolve_snapshot_or_409(snapshot_id: str) -> EnvironmentSnapshot:
+        cached = cache.get(snapshot_id)
+        if cached is not None:
+            return cached
+
+        fresh: EnvironmentSnapshot
+        if cfg.DEFAULT_MODE == "live" and cfg.live_available:
+            try:
+                doc = await fetch_environment_document(cfg, client=app.state.http_client)
+                fresh = build_snapshot_from_document(doc, source="live")
+                fresh.lint = lint_environment(fresh)
+                throttle.record(fresh)
+            except AppError:
+                doc = _load_sandbox_document()
+                fresh = build_snapshot_from_document(doc, source="sandbox")
+                fresh.lint = lint_environment(fresh)
+        else:
+            doc = _load_sandbox_document()
+            fresh = build_snapshot_from_document(doc, source="sandbox")
+            fresh.lint = lint_environment(fresh)
+
+        cache.put(fresh)
+        raise AppError(
+            status_code=409,
+            code="snapshot_expired",
+            message=f"Snapshot '{snapshot_id}' was not found or has expired from cache.",
+            hint="Retry with fresh_snapshot_id from error.details or call POST /sync.",
+            details={"fresh_snapshot_id": fresh.snapshot_id, "source": fresh.source},
+        )
+
+    def _run_diff(
+        snapshot: EnvironmentSnapshot,
+        payload: DiffRequest,
+    ) -> tuple[DiffResult, list[LintFinding]]:
+        mutated_doc = apply_draft(snapshot.raw_document, payload.draft)
+        draft_snapshot = build_snapshot_from_document(
+            mutated_doc,
+            source=snapshot.source,
+            fetched_at=snapshot.fetched_at,
+        )
+        users = generate_cohort(payload.cohort)
+
+        start = time.perf_counter()
+        baseline_rows, user_segments = evaluate_cohort_with_segments(snapshot, users)
+        draft_rows = evaluate_cohort(draft_snapshot, users)
+        timing_ms = round((time.perf_counter() - start) * 1000.0, 2)
+
+        diff_result = compute_diff(
+            snapshot=snapshot,
+            users=users,
+            baseline_rows=baseline_rows,
+            draft_rows=draft_rows,
+            user_segments=user_segments,
+            overlap_threshold=payload.overlap_threshold,
+            timing_ms=timing_ms,
+        )
+        draft_by_flag = group_rows_by_flag(draft_rows)
+        draft_sankey = build_sankey(draft_snapshot, draft_by_flag, total_users=len(users))
+        draft_lint = lint_simulation(draft_snapshot, draft_sankey, draft_by_flag)
+        return diff_result, draft_lint
+
+    @app.post(
+        "/simulate",
+        response_model=SimulateResponse,
+        dependencies=[Depends(_enforce_rate_limit)],
+    )
+    async def simulate(payload: SimulateRequest) -> SimulateResponse:
+        snapshot = await _resolve_snapshot_or_409(payload.snapshot_id)
+        users = generate_cohort(payload.cohort)
+
+        start = time.perf_counter()
+        rows, user_segments = evaluate_cohort_with_segments(snapshot, users)
+        timing_ms = round((time.perf_counter() - start) * 1000.0, 2)
+
+        rows_by_flag = group_rows_by_flag(rows)
+        sankey = build_sankey(snapshot, rows_by_flag, total_users=len(users))
+        overlap = build_overlap_matrix(
+            snapshot=snapshot,
+            rows_by_flag=rows_by_flag,
+            users=users,
+            threshold=payload.overlap_threshold,
+        )
+        lint = lint_simulation(snapshot, sankey, rows_by_flag)
+
+        seg_counter: Counter[str] = Counter({seg.name: 0 for seg in snapshot.segments})
+        for matched_segs in user_segments.values():
+            for seg_name in matched_segs:
+                seg_counter[seg_name] += 1
+
+        return SimulateResponse(
+            snapshot_id=snapshot.snapshot_id,
+            timing_ms=timing_ms,
+            cohort_summary=CohortSummary(
+                size=len(users),
+                seed=payload.cohort.seed,
+                profile=payload.cohort.profile,
+                segment_counts=dict(sorted(seg_counter.items())),
+            ),
+            sankey=sankey,
+            overlap=overlap,
+            lint=lint,
+        )
+
+    @app.post(
+        "/diff",
+        response_model=DiffResult,
+        dependencies=[Depends(_enforce_rate_limit)],
+    )
+    async def diff_draft(payload: DiffRequest) -> DiffResult:
+        snapshot = await _resolve_snapshot_or_409(payload.snapshot_id)
+        diff_result, _ = _run_diff(snapshot, payload)
+        return diff_result
+
+    @app.post(
+        "/export-md",
+        response_model=ExportMdResponse,
+        dependencies=[Depends(_enforce_rate_limit)],
+    )
+    async def export_markdown(payload: DiffRequest) -> ExportMdResponse:
+        snapshot = await _resolve_snapshot_or_409(payload.snapshot_id)
+        diff_result, draft_lint = _run_diff(snapshot, payload)
+        markdown = render_diff_markdown(snapshot, payload.cohort, diff_result, draft_lint)
+        return ExportMdResponse(markdown=markdown)
 
     return app
 

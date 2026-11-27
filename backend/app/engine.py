@@ -178,16 +178,12 @@ def _build_base_context(raw_document: dict[str, Any]) -> SDKEvaluationContext:
     return base_context
 
 
-def evaluate_cohort(
+def evaluate_cohort_with_segments(
     snapshot: EnvironmentSnapshot,
     users: Sequence[SimUser],
     flags: Sequence[str] | None = None,
-) -> list[EvalRow]:
-    """Evaluate a synthetic population against a cached EnvironmentSnapshot.
-
-    Converts the environment document to the engine's EvaluationContext once per
-    call, then evaluates every user locally with flag_engine.get_evaluation_result.
-    """
+) -> tuple[list[EvalRow], dict[str, list[str]]]:
+    """Evaluate a synthetic population and also return matched segment names per user."""
     base_context = _build_base_context(snapshot.raw_document)
     variation_lookup, control_values = _build_variation_lookup(snapshot.raw_document)
 
@@ -198,6 +194,7 @@ def evaluate_cohort(
         target_flags = [feature.name for feature in snapshot.features]
 
     rows: list[EvalRow] = []
+    user_segments: dict[str, list[str]] = {}
     for user in users:
         traits_dict = user.traits.model_dump()
         identity_context = map_context_and_identity_data_to_context(
@@ -207,6 +204,12 @@ def evaluate_cohort(
         )
         result = get_evaluation_result(identity_context)
         flag_results = result.get("flags") or {}
+        matched_segments = [
+            str(seg["name"])
+            for seg in (result.get("segments") or [])
+            if isinstance(seg, dict) and seg.get("name")
+        ]
+        user_segments[user.identifier] = matched_segments
 
         for flag_name in target_flags:
             flag_res = flag_results.get(flag_name)
@@ -249,6 +252,20 @@ def evaluate_cohort(
                 )
             )
 
+    return rows, user_segments
+
+
+def evaluate_cohort(
+    snapshot: EnvironmentSnapshot,
+    users: Sequence[SimUser],
+    flags: Sequence[str] | None = None,
+) -> list[EvalRow]:
+    """Evaluate a synthetic population against a cached EnvironmentSnapshot.
+
+    Converts the environment document to the engine's EvaluationContext once per
+    call, then evaluates every user locally with flag_engine.get_evaluation_result.
+    """
+    rows, _ = evaluate_cohort_with_segments(snapshot, users, flags=flags)
     return rows
 
 
