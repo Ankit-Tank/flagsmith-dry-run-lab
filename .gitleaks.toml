@@ -1,0 +1,13 @@
+title = "Flagsmith Dry-Run Lab gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow documented placeholder values in .env.example"
+paths = [
+  '''^\.env\.example$''',
+]
+stopwords = [
+  "replace-me",
+]

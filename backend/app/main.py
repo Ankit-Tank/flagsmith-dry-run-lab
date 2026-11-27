@@ -1,0 +1,184 @@
+"""FastAPI entrypoint for Flagsmith Dry-Run Lab backend (Phase 2 core)."""
+
+from __future__ import annotations
+
+import json
+import logging
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+from typing import Any
+
+import httpx
+from fastapi import Depends, FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.config import Settings, get_settings
+from app.errors import AppError, register_exception_handlers
+from app.flagsmith_client import fetch_environment_document
+from app.linter import lint_environment
+from app.schemas import HealthResponse, SyncRequest, SyncResponse
+from app.security import (
+    BodySizeLimitMiddleware,
+    InMemoryRateLimiter,
+    LiveSyncThrottle,
+    SecretRedactingFilter,
+)
+from app.snapshots import SnapshotCache, build_snapshot_from_document
+
+SANDBOX_FIXTURE_PATH = Path(__file__).resolve().parent / "fixtures" / "sandbox_environment.json"
+
+
+def _get_engine_version() -> str:
+    try:
+        return version("flagsmith-flag-engine")
+    except PackageNotFoundError:
+        return "unknown"
+
+
+def _load_sandbox_document(fixture_path: Path = SANDBOX_FIXTURE_PATH) -> dict[str, Any]:
+    if not fixture_path.is_file():
+        raise AppError(
+            status_code=500,
+            code="sandbox_fixture_missing",
+            message="Bundled sandbox environment fixture could not be found.",
+            hint="Verify backend/app/fixtures/sandbox_environment.json exists.",
+        )
+    try:
+        data = json.loads(fixture_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise AppError(
+            status_code=500,
+            code="sandbox_fixture_invalid",
+            message="Bundled sandbox environment fixture is unreadable or invalid JSON.",
+            hint="Inspect backend/app/fixtures/sandbox_environment.json.",
+        ) from exc
+    if not isinstance(data, dict):
+        raise AppError(
+            status_code=500,
+            code="sandbox_fixture_invalid",
+            message="Bundled sandbox environment fixture must be a JSON object.",
+            hint=None,
+        )
+    return data
+
+
+def _extract_client_ip(request: Request) -> str:
+    forwarded_for = request.headers.get("x-forwarded-for")
+    if forwarded_for:
+        return forwarded_for.split(",")[0].strip()
+    if request.client and request.client.host:
+        return request.client.host
+    return "unknown"
+
+
+def _install_secret_redaction(settings: Settings) -> None:
+    redactor = SecretRedactingFilter(settings.resolve_server_key)
+    for logger_name in ("", "uvicorn", "uvicorn.access", "uvicorn.error", "httpx"):
+        target_logger = logging.getLogger(logger_name)
+        if not any(isinstance(f, SecretRedactingFilter) for f in target_logger.filters):
+            target_logger.addFilter(redactor)
+
+
+def create_app(
+    settings: Settings | None = None,
+    snapshot_cache: SnapshotCache | None = None,
+    http_client: httpx.AsyncClient | None = None,
+    rate_limiter: InMemoryRateLimiter | None = None,
+    live_throttle: LiveSyncThrottle | None = None,
+) -> FastAPI:
+    """Build and configure the FastAPI application."""
+    cfg = settings or get_settings()
+    _install_secret_redaction(cfg)
+
+    cache = snapshot_cache or SnapshotCache(
+        max_size=8,
+        ttl_seconds=cfg.SNAPSHOT_TTL_SECONDS,
+    )
+    limiter = rate_limiter or InMemoryRateLimiter(max_per_minute=cfg.RATE_LIMIT_PER_MINUTE)
+    throttle = live_throttle or LiveSyncThrottle(
+        min_interval_seconds=cfg.LIVE_SYNC_MIN_INTERVAL_SECONDS
+    )
+
+    app = FastAPI(
+        title="Flagsmith Dry-Run Lab API",
+        version=cfg.APP_VERSION,
+        description="Read-only blast-radius simulation API built on Flagsmith's flag engine.",
+    )
+    app.state.settings = cfg
+    app.state.snapshot_cache = cache
+    app.state.http_client = http_client
+    app.state.rate_limiter = limiter
+    app.state.live_throttle = throttle
+
+    app.add_middleware(
+        BodySizeLimitMiddleware,
+        max_bytes=cfg.MAX_REQUEST_BODY_BYTES,
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cfg.ALLOWED_ORIGINS,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type", "Authorization"],
+    )
+    register_exception_handlers(app)
+
+    def _enforce_rate_limit(request: Request) -> None:
+        limiter.check(_extract_client_ip(request))
+
+    @app.get("/health", response_model=HealthResponse, dependencies=[Depends(_enforce_rate_limit)])
+    async def health() -> HealthResponse:
+        return HealthResponse(
+            status="ok",
+            version=cfg.APP_VERSION,
+            engine_version=_get_engine_version(),
+            default_mode=cfg.DEFAULT_MODE,
+            live_available=cfg.live_available,
+        )
+
+    @app.post("/sync", response_model=SyncResponse, dependencies=[Depends(_enforce_rate_limit)])
+    async def sync_environment(payload: SyncRequest | None = None) -> SyncResponse:
+        mode = payload.mode if payload and payload.mode is not None else cfg.DEFAULT_MODE
+
+        if mode == "live":
+            recent_id = throttle.get_recent_snapshot_id()
+            if recent_id is not None:
+                cached = cache.get(recent_id)
+                if cached is not None:
+                    return SyncResponse(
+                        snapshot_id=cached.snapshot_id,
+                        source=cached.source,
+                        fetched_at=cached.fetched_at,
+                        environment_name=cached.environment_name,
+                        features=cached.features,
+                        segments=cached.segments,
+                        multivariate_flags=cached.multivariate_flags,
+                        lint=cached.lint,
+                    )
+
+            document = await fetch_environment_document(cfg, client=app.state.http_client)
+            snapshot = build_snapshot_from_document(document, source="live")
+            snapshot.lint = lint_environment(snapshot)
+            cache.put(snapshot)
+            throttle.record(snapshot)
+        else:
+            document = _load_sandbox_document()
+            snapshot = build_snapshot_from_document(document, source="sandbox")
+            snapshot.lint = lint_environment(snapshot)
+            cache.put(snapshot)
+
+        return SyncResponse(
+            snapshot_id=snapshot.snapshot_id,
+            source=snapshot.source,
+            fetched_at=snapshot.fetched_at,
+            environment_name=snapshot.environment_name,
+            features=snapshot.features,
+            segments=snapshot.segments,
+            multivariate_flags=snapshot.multivariate_flags,
+            lint=snapshot.lint,
+        )
+
+    return app
+
+
+app = create_app()

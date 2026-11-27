@@ -1,0 +1,61 @@
+# Progress — Flagsmith Dry-Run Lab
+
+Track 3 Hackathon Entry (Toggle Wars — Build on Open Source Flagsmith).
+
+## Phase Checklist
+
+- [x] **Phase 0: Foundation**
+  - [x] Directory layout per `docs/SPEC.md` §5 (`.gitkeep` in empty leaf dirs; `docs/SPEC.md` untouched)
+  - [x] `AGENTS.md` with summary, Track 3 scope, stack/ports, working protocol, security, honesty, and DoD
+  - [x] `.agents/rules/security.md` and `.agents/rules/code-style.md` (`trigger: always_on`)
+  - [x] `.agents/workflows/verify.md` (`/verify` command, under 12,000 chars)
+  - [x] `.gitignore`, `.gitattributes`, `LICENSE` (MIT), `.gitleaks.toml`
+  - [x] `.env.example` with commented placeholders
+  - [x] `.github/workflows/ci.yml` (backend, frontend, secret-scan, docker-compose validation)
+  - [x] `docs/PROGRESS.md` and `docs/DECISIONS.md` (with 9 SPEC §2 decisions)
+  - [x] `README.md` stub
+  - [x] Phase 0 verification pass
+- [x] **Phase 1: Flagsmith+Seed+Engine spike** *(offline spike + fixture + decision completed; live Docker seeding deferred until Phase 7)*
+  - [x] `backend/app/fixtures/sandbox_environment.json` matching SPEC §11 (`checkout_flow`, `pricing_layout`, `onboarding_tour`, `dark_mode_v2`; zero real secrets)
+  - [x] `scripts/spike_engine.py` verifying parity against `Flagsmith(offline_mode=True)` (25 users) and local benchmark (`n=1000`: 46.89 ms; `n=10000`: 491.22 ms)
+  - [x] `docs/DECISIONS.md` Decision #10 (`ENGINE API DECISION`: `flagsmith==6.6.0` + `flagsmith-flag-engine==11.1.2`)
+- [x] **Phase 2: Backend core**
+  - [x] `backend/requirements.txt` & `backend/pyproject.toml` (pinned deps, Ruff `py312` config, pytest config)
+  - [x] `backend/app/config.py` (`pydantic-settings`, `SecretStr`, `FLAGSMITH_SERVER_KEY_FILE`, explicit `ALLOWED_ORIGINS`)
+  - [x] `backend/app/schemas.py` & `backend/app/errors.py` (SPEC §§6–7 models & `{error:{code,message,hint}}` handlers)
+  - [x] `backend/app/flagsmith_client.py` (read-only `GET /api/v1/environment-document/`, timeouts, 2 connection retries, 5 MB cap, HTTPS guard, error mapping)
+  - [x] `backend/app/snapshots.py` (thread-safe LRU max 8 + TTL cache with canonical SHA-256 `snapshot_id`)
+  - [x] `backend/app/cohort.py` (deterministic `random.Random(seed)` generator with correlated traits)
+  - [x] `backend/app/engine.py` (one-time context mapping, segment override & missing/disabled/unknown-op handling, `benchmark_evaluate`)
+  - [x] `backend/app/linter.py` (Phase 2 stub hook) & `backend/app/security.py` (rate limiter, body size limit, live-sync throttle, log redaction)
+  - [x] `backend/app/main.py` (`GET /health`, `POST /sync`, CORS, security middleware)
+  - [x] `backend/tests/` (`33 passed` with `pytest`, `ruff check` & `ruff format --check` clean)
+
+### Phase 2 Walkthrough & Verification Commands
+
+Run backend lint, tests, and local server from `backend/` (activating `backend\.venv`):
+
+```powershell
+cd backend
+.\.venv\Scripts\ruff.exe check .
+.\.venv\Scripts\ruff.exe format --check .
+.\.venv\Scripts\pytest.exe -v
+.\.venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8005
+```
+
+Probe `/health` and `/sync` in sandbox mode:
+
+```bash
+curl -s http://127.0.0.1:8005/health
+curl -s -X POST http://127.0.0.1:8005/sync \
+  -H "Content-Type: application/json" \
+  -d '{"mode":"sandbox"}'
+```
+- [ ] **Phase 3: Analytics+Linter+What-If API**
+- [ ] **Phase 4: Frontend foundation**
+- [ ] **Phase 5: Sankey+Heatmap**
+- [ ] **Phase 6: What-If Lab**
+- [ ] **Phase 7: Docker one-command**
+- [ ] **Phase 8: Hardening+Benchmarks**
+- [ ] **Phase 9: Deployment**
+- [ ] **Phase 10: Docs+Video+Submit**

@@ -1,0 +1,7 @@
+fastapi==0.141.1
+flagsmith==6.6.0
+flagsmith-flag-engine==11.1.2
+httpx==0.28.1
+pydantic==2.13.4
+pydantic-settings==2.15.0
+uvicorn==0.46.0
