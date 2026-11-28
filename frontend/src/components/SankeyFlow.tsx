@@ -304,6 +304,7 @@ export function SankeyFlow({ simulation, multivariateFlags }: SankeyFlowProps) {
 
   return (
     <div className="space-y-4">
+      <h2 className="sr-only">Population Flow</h2>
       {/* Controls Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3 sm:px-4">
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">

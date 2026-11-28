@@ -1,3 +1,4 @@
+import { useRef, useState, type ChangeEvent } from "react";
 import { COHORT_MAX_SIZE, COHORT_MIN_SIZE, useAppState } from "../state/appState";
 import type { CohortProfile } from "../api/client";
 
@@ -34,14 +35,30 @@ export function ConnectionBar() {
     setCohortSeed,
     randomizeSeed,
     setCohortProfile,
+    uploadCsv,
+    clearCsvCohort,
     runSync,
     runSimulation,
   } = useAppState();
 
-  const { health, mode, snapshot, cohort, simulation, loading } = state;
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [showCsvPreview, setShowCsvPreview] = useState(true);
+
+  const { health, mode, snapshot, cohort, csvCohort, simulation, loading } = state;
+  const usingCsv = csvCohort !== null;
   const liveDisabled = health !== null && !health.live_available;
   const liveDisabledReason =
     "Live mode unavailable: FLAGSMITH_SERVER_KEY is not configured on the backend.";
+
+  const handleCsvFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) {
+      return;
+    }
+    setShowCsvPreview(true);
+    void uploadCsv(file);
+  };
 
   return (
     <header className="border-b border-border bg-surface">
@@ -78,7 +95,7 @@ export function ConnectionBar() {
                   mode === "live"
                     ? "bg-indigo-600 text-white"
                     : "text-zinc-300 hover:text-white"
-                } disabled:cursor-not-allowed disabled:text-zinc-500`}
+                } disabled:cursor-not-allowed disabled:text-zinc-400`}
               >
                 Live
               </button>
@@ -154,15 +171,20 @@ export function ConnectionBar() {
               <label htmlFor="cohort-size-number" className="font-medium text-zinc-300">
                 Cohort size
               </label>
-              <div className="inline-flex rounded border border-border bg-canvas p-0.5">
+              <div
+                role="group"
+                aria-label="Cohort size presets"
+                className="inline-flex rounded border border-border bg-canvas p-0.5"
+              >
                 {COHORT_PRESETS.map((preset) => (
                   <button
                     key={preset.value}
                     type="button"
+                    disabled={usingCsv}
                     onClick={() => setCohortSize(preset.value)}
-                    aria-pressed={cohort.size === preset.value}
-                    className={`rounded px-2 py-0.5 font-mono text-[11px] transition ${
-                      cohort.size === preset.value
+                    aria-pressed={!usingCsv && cohort.size === preset.value}
+                    className={`rounded px-2 py-0.5 font-mono text-[11px] transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                      !usingCsv && cohort.size === preset.value
                         ? "bg-indigo-600 text-white"
                         : "text-zinc-300 hover:text-white"
                     }`}
@@ -178,8 +200,13 @@ export function ConnectionBar() {
                 max={COHORT_MAX_SIZE}
                 step={100}
                 value={cohort.size}
+                disabled={usingCsv}
+                aria-valuemin={COHORT_MIN_SIZE}
+                aria-valuemax={COHORT_MAX_SIZE}
+                aria-valuenow={cohort.size}
+                aria-valuetext={`${cohort.size.toLocaleString()} users`}
                 onChange={(e) => setCohortSize(Number(e.target.value))}
-                className="h-1.5 w-24 cursor-pointer accent-indigo-500 sm:w-32"
+                className="h-1.5 w-24 cursor-pointer accent-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 sm:w-32"
               />
               <input
                 id="cohort-size-number"
@@ -188,13 +215,14 @@ export function ConnectionBar() {
                 min={COHORT_MIN_SIZE}
                 max={COHORT_MAX_SIZE}
                 value={cohort.size}
+                disabled={usingCsv}
                 onChange={(e) => {
                   const next = Number(e.target.value);
                   if (!Number.isNaN(next)) {
                     setCohortSize(next);
                   }
                 }}
-                className="w-20 rounded border border-border bg-canvas px-2 py-1 font-mono text-xs text-zinc-100"
+                className="w-20 rounded border border-border bg-canvas px-2 py-1 font-mono text-xs text-zinc-100 disabled:cursor-not-allowed disabled:opacity-50"
               />
               <span className="text-zinc-400">synthetic population</span>
             </div>
@@ -209,18 +237,20 @@ export function ConnectionBar() {
                 aria-label="Cohort seed"
                 type="number"
                 value={cohort.seed}
+                disabled={usingCsv}
                 onChange={(e) => {
                   const next = Number(e.target.value);
                   if (!Number.isNaN(next)) {
                     setCohortSeed(next);
                   }
                 }}
-                className="w-20 rounded border border-border bg-canvas px-2 py-1 font-mono text-xs text-zinc-100"
+                className="w-20 rounded border border-border bg-canvas px-2 py-1 font-mono text-xs text-zinc-100 disabled:cursor-not-allowed disabled:opacity-50"
               />
               <button
                 type="button"
+                disabled={usingCsv}
                 onClick={randomizeSeed}
-                className="rounded border border-border bg-panel px-2 py-1 text-xs text-zinc-200 transition hover:border-indigo-400/60 hover:text-white"
+                className="rounded border border-border bg-panel px-2 py-1 text-xs text-zinc-200 transition hover:border-indigo-400/60 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
                 New seed
               </button>
@@ -234,8 +264,9 @@ export function ConnectionBar() {
               <select
                 id="cohort-profile-select"
                 value={cohort.profile}
+                disabled={usingCsv}
                 onChange={(e) => setCohortProfile(e.target.value as CohortProfile)}
-                className="rounded border border-border bg-canvas px-2 py-1 font-mono text-xs text-zinc-100"
+                className="rounded border border-border bg-canvas px-2 py-1 font-mono text-xs text-zinc-100 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {PROFILE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -243,6 +274,52 @@ export function ConnectionBar() {
                   </option>
                 ))}
               </select>
+            </div>
+
+            {/* Optional CSV upload */}
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".csv,text/csv"
+                aria-label="Upload CSV cohort"
+                onChange={handleCsvFileChange}
+                className="sr-only"
+              />
+              <button
+                type="button"
+                disabled={loading.csvUpload}
+                onClick={() => fileInputRef.current?.click()}
+                className="rounded border border-border bg-panel px-2.5 py-1 text-xs font-medium text-zinc-100 transition hover:border-indigo-400/60 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {loading.csvUpload ? "Uploading CSV..." : "Upload CSV"}
+              </button>
+              {csvCohort ? (
+                <>
+                  <span
+                    data-testid="csv-active-indicator"
+                    className="rounded border border-cyan-500/40 bg-cyan-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-cyan-200"
+                  >
+                    Using uploaded CSV ({csvCohort.size.toLocaleString()} users)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowCsvPreview((prev) => !prev)}
+                    className="rounded border border-border bg-canvas px-2 py-0.5 text-[11px] text-zinc-300 transition hover:text-white"
+                  >
+                    {showCsvPreview ? "Hide preview" : "Show preview"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void clearCsvCohort();
+                    }}
+                    className="rounded border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-200 transition hover:bg-amber-500/25"
+                  >
+                    Reset to synthetic
+                  </button>
+                </>
+              ) : null}
             </div>
           </div>
 
@@ -257,6 +334,58 @@ export function ConnectionBar() {
             <span>Read-only: never writes to Flagsmith.</span>
           </div>
         </div>
+
+        {/* Uploaded CSV 5-row preview */}
+        {csvCohort && showCsvPreview ? (
+          <div
+            data-testid="csv-preview-panel"
+            className="rounded-md border border-border bg-panel/70 p-2.5 text-xs"
+          >
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-zinc-200">
+                CSV Cohort Preview (first {csvCohort.preview_rows?.length ?? 0} of{" "}
+                {csvCohort.size.toLocaleString()} rows)
+              </span>
+              <span className="font-mono text-[11px] text-zinc-400">
+                Types:{" "}
+                {Object.entries(csvCohort.inferred_types ?? {})
+                  .map(([col, kind]) => `${col}: ${kind}`)
+                  .join(", ") || "identifier only"}
+              </span>
+            </div>
+            <div className="w-full overflow-x-auto">
+              <table
+                aria-label="Uploaded CSV cohort preview"
+                className="w-full border-collapse text-left font-mono text-[11px]"
+              >
+                <thead>
+                  <tr className="border-b border-border text-zinc-400">
+                    {(csvCohort.columns ?? ["identifier"]).map((col) => (
+                      <th key={col} className="py-1 pr-3 font-medium">
+                        {col}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/60">
+                  {(csvCohort.preview_rows ?? []).map((row, idx) => (
+                    <tr key={`${row.identifier}-${idx}`}>
+                      {(csvCohort.columns ?? ["identifier"]).map((col) => (
+                        <td key={col} className="py-1 pr-3 text-zinc-200">
+                          {col === "identifier"
+                            ? row.identifier
+                            : row.traits?.[col] !== undefined
+                              ? String(row.traits[col])
+                              : "—"}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : null}
       </div>
     </header>
   );

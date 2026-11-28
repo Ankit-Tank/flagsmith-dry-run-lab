@@ -1,8 +1,10 @@
 export type EmptyStateVariant =
+  | "offline"
   | "not-synced"
   | "no-multivariate"
   | "single-multivariate"
   | "backend-unreachable"
+  | "live-sync-failed"
   | "not-simulated"
   | "phase-placeholder";
 
@@ -13,12 +15,21 @@ export interface EmptyStateProps {
   actionLabel?: string;
   onAction?: () => void;
   actionDisabled?: boolean;
+  secondaryActionLabel?: string;
+  onSecondaryAction?: () => void;
+  secondaryActionDisabled?: boolean;
 }
 
 const VARIANT_DEFAULTS: Record<
   EmptyStateVariant,
   { badge: string; title: string; description: string }
 > = {
+  offline: {
+    badge: "OFFLINE",
+    title: "Your browser appears to be offline",
+    description:
+      "Network connectivity is unavailable. Reconnect to reach simulator-api, then click Retry connection.",
+  },
   "not-synced": {
     badge: "NOT SYNCED",
     title: "Environment not synced yet",
@@ -43,6 +54,12 @@ const VARIANT_DEFAULTS: Record<
     description:
       "Could not connect to simulator-api. Confirm the backend is running on port 8005 or retry if the service is still waking up.",
   },
+  "live-sync-failed": {
+    badge: "LIVE SYNC UNAVAILABLE",
+    title: "Could not sync from Live Flagsmith",
+    description:
+      "Live Flagsmith could not be reached or rejected the request. Retry Live sync or switch to the bundled offline Sandbox in one click.",
+  },
   "not-simulated": {
     badge: "READY TO SIMULATE",
     title: "Environment synced — ready to simulate",
@@ -63,9 +80,13 @@ export function EmptyState({
   actionLabel,
   onAction,
   actionDisabled = false,
+  secondaryActionLabel,
+  onSecondaryAction,
+  secondaryActionDisabled = false,
 }: EmptyStateProps) {
   const defaults = VARIANT_DEFAULTS[variant];
-  const isError = variant === "backend-unreachable";
+  const isError =
+    variant === "backend-unreachable" || variant === "offline" || variant === "live-sync-failed";
 
   return (
     <div
@@ -84,15 +105,29 @@ export function EmptyState({
       </span>
       <h2 className="text-base font-semibold text-zinc-100">{title ?? defaults.title}</h2>
       <p className="mt-1.5 max-w-xl text-sm text-zinc-400">{description ?? defaults.description}</p>
-      {actionLabel && onAction ? (
-        <button
-          type="button"
-          onClick={onAction}
-          disabled={actionDisabled}
-          className="mt-5 inline-flex items-center gap-2 rounded-md border border-indigo-400/50 bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {actionLabel}
-        </button>
+      {(actionLabel && onAction) || (secondaryActionLabel && onSecondaryAction) ? (
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+          {actionLabel && onAction ? (
+            <button
+              type="button"
+              onClick={onAction}
+              disabled={actionDisabled}
+              className="inline-flex items-center gap-2 rounded-md border border-indigo-400/50 bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {actionLabel}
+            </button>
+          ) : null}
+          {secondaryActionLabel && onSecondaryAction ? (
+            <button
+              type="button"
+              onClick={onSecondaryAction}
+              disabled={secondaryActionDisabled}
+              className="inline-flex items-center gap-2 rounded-md border border-border bg-panel px-4 py-2 text-sm font-medium text-zinc-100 transition hover:border-indigo-400/60 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {secondaryActionLabel}
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

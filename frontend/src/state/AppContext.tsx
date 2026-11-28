@@ -58,6 +58,26 @@ export function AppProvider({
     };
   }, []);
 
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const syncOnlineStatus = () => {
+      if (!mountedRef.current) {
+        return;
+      }
+      const offline = typeof navigator !== "undefined" ? !navigator.onLine : false;
+      dispatch({ type: "SET_OFFLINE", offline });
+    };
+    syncOnlineStatus();
+    window.addEventListener("offline", syncOnlineStatus);
+    window.addEventListener("online", syncOnlineStatus);
+    return () => {
+      window.removeEventListener("offline", syncOnlineStatus);
+      window.removeEventListener("online", syncOnlineStatus);
+    };
+  }, []);
+
   const api = useMemo(
     () =>
       createApiClient({
@@ -135,13 +155,17 @@ export function AppProvider({
   }, []);
 
   const simulateSnapshot = useCallback(
-    async (snapshot: SyncResponse, modeForResync: SourceMode) => {
+    async (
+      snapshot: SyncResponse,
+      modeForResync: SourceMode,
+      cohortOverride?: typeof cohortRef.current,
+    ) => {
       dispatch({ type: "SIMULATE_START" });
       try {
         const res = await api.simulate(
           {
             snapshot_id: snapshot.snapshot_id,
-            cohort: cohortRef.current,
+            cohort: cohortOverride ?? cohortRef.current,
           },
           {
             mode: modeForResync,
@@ -172,31 +196,105 @@ export function AppProvider({
     [api],
   );
 
-  const runSync = useCallback(async () => {
-    dispatch({ type: "SYNC_START" });
-    try {
-      const res = await api.sync(state.mode);
-      if (!mountedRef.current) {
+  const uploadCsv = useCallback(
+    async (file: File) => {
+      const maxBytes = 2 * 1024 * 1024;
+      if (file.size === 0) {
+        dispatch({
+          type: "CSV_UPLOAD_ERROR",
+          error: new ApiError({
+            code: "csv_empty",
+            message: "Selected CSV file is empty.",
+            hint: "Choose a UTF-8 CSV file with an 'identifier' header and user rows.",
+            status: 422,
+          }),
+        });
         return;
       }
-      dispatch({ type: "SYNC_SUCCESS", payload: res });
-      if (res.source === "sandbox" && (res.multivariate_flags?.length ?? 0) > 0) {
-        await simulateSnapshot(res, "sandbox");
+      if (file.size > maxBytes) {
+        dispatch({
+          type: "CSV_UPLOAD_ERROR",
+          error: new ApiError({
+            code: "payload_too_large",
+            message: "CSV file exceeds the 2 MB maximum upload size.",
+            hint: "Keep CSV uploads at or below 2 MB (2,097,152 bytes).",
+            status: 413,
+          }),
+        });
+        return;
       }
-    } catch (err: unknown) {
-      if (mountedRef.current) {
-        const apiErr =
-          err instanceof ApiError
-            ? err
-            : new ApiError({
-                code: "sync_failed",
-                message: "Failed to sync environment.",
-                status: 0,
-              });
-        dispatch({ type: "SYNC_ERROR", error: apiErr });
+
+      dispatch({ type: "CSV_UPLOAD_START" });
+      try {
+        const uploaded = await api.uploadCsvCohort(file);
+        if (!mountedRef.current) {
+          return;
+        }
+        dispatch({ type: "CSV_UPLOAD_SUCCESS", payload: uploaded });
+        if (state.snapshot && (state.snapshot.multivariate_flags?.length ?? 0) > 0) {
+          await simulateSnapshot(state.snapshot, state.mode, {
+            ...cohortRef.current,
+            cohort_id: uploaded.cohort_id,
+          });
+        }
+      } catch (err: unknown) {
+        if (mountedRef.current) {
+          const apiErr =
+            err instanceof ApiError
+              ? err
+              : new ApiError({
+                  code: "csv_upload_failed",
+                  message: "Failed to upload CSV cohort.",
+                  status: 0,
+                });
+          dispatch({ type: "CSV_UPLOAD_ERROR", error: apiErr });
+        }
       }
+    },
+    [api, simulateSnapshot, state.mode, state.snapshot],
+  );
+
+  const clearCsvCohort = useCallback(async () => {
+    dispatch({ type: "CLEAR_CSV_COHORT" });
+    const nextCohort = {
+      size: cohortRef.current.size,
+      seed: cohortRef.current.seed,
+      profile: cohortRef.current.profile,
+    };
+    if (state.snapshot && (state.snapshot.multivariate_flags?.length ?? 0) > 0) {
+      await simulateSnapshot(state.snapshot, state.mode, nextCohort);
     }
-  }, [api, simulateSnapshot, state.mode]);
+  }, [simulateSnapshot, state.mode, state.snapshot]);
+
+  const runSync = useCallback(
+    async (modeOverride?: SourceMode) => {
+      const targetMode = modeOverride ?? state.mode;
+      dispatch({ type: "SYNC_START" });
+      try {
+        const res = await api.sync(targetMode);
+        if (!mountedRef.current) {
+          return;
+        }
+        dispatch({ type: "SYNC_SUCCESS", payload: res });
+        if (res.source === "sandbox" && (res.multivariate_flags?.length ?? 0) > 0) {
+          await simulateSnapshot(res, "sandbox");
+        }
+      } catch (err: unknown) {
+        if (mountedRef.current) {
+          const apiErr =
+            err instanceof ApiError
+              ? err
+              : new ApiError({
+                  code: "sync_failed",
+                  message: "Failed to sync environment.",
+                  status: 0,
+                });
+          dispatch({ type: "SYNC_ERROR", error: apiErr });
+        }
+      }
+    },
+    [api, simulateSnapshot, state.mode],
+  );
 
   const runSimulation = useCallback(async () => {
     if (!state.snapshot) {
@@ -204,6 +302,23 @@ export function AppProvider({
     }
     await simulateSnapshot(state.snapshot, state.mode);
   }, [simulateSnapshot, state.mode, state.snapshot]);
+
+  const switchToSandboxAndSync = useCallback(async () => {
+    dispatch({ type: "SET_MODE", mode: "sandbox" });
+    await runSync("sandbox");
+  }, [runSync]);
+
+  const retryLastAction = useCallback(async () => {
+    if (state.lastFailedAction === "sync") {
+      await runSync();
+      return;
+    }
+    if (state.lastFailedAction === "simulate" && state.snapshot) {
+      await runSimulation();
+      return;
+    }
+    await checkHealth();
+  }, [checkHealth, runSimulation, runSync, state.lastFailedAction, state.snapshot]);
 
   const runDiff = useCallback(
     async (
@@ -272,18 +387,14 @@ export function AppProvider({
   );
 
   useEffect(() => {
-    if (
-      !autoSyncSandbox ||
-      didAutoSyncRef.current ||
-      state.healthStatus !== "ready" ||
-      state.mode !== "sandbox" ||
-      state.snapshot !== null
-    ) {
+    if (!autoSyncSandbox || didAutoSyncRef.current || state.healthStatus !== "ready") {
       return;
     }
     didAutoSyncRef.current = true;
-    void runSync();
-  }, [autoSyncSandbox, runSync, state.healthStatus, state.mode, state.snapshot]);
+    if (state.mode === "sandbox" && state.snapshot === null && !state.loading.sync) {
+      void runSync("sandbox");
+    }
+  }, [autoSyncSandbox, runSync, state.healthStatus, state.loading.sync, state.mode, state.snapshot]);
 
   const setActiveTab = useCallback((tab: LabTabId) => {
     dispatch({ type: "SET_TAB", tab });
@@ -308,8 +419,12 @@ export function AppProvider({
       setCohortSeed,
       randomizeSeed,
       setCohortProfile,
+      uploadCsv,
+      clearCsvCohort,
       runSync,
       runSimulation,
+      switchToSandboxAndSync,
+      retryLastAction,
       runDiff,
       exportMarkdown,
       setActiveTab,
@@ -324,8 +439,12 @@ export function AppProvider({
       setCohortSeed,
       randomizeSeed,
       setCohortProfile,
+      uploadCsv,
+      clearCsvCohort,
       runSync,
       runSimulation,
+      switchToSandboxAndSync,
+      retryLastAction,
       runDiff,
       exportMarkdown,
       setActiveTab,

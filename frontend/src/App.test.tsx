@@ -226,4 +226,99 @@ describe("App shell", () => {
     expect(flowTab).toHaveFocus();
     expect(flowTab).toHaveAttribute("aria-selected", "true");
   });
+
+  it("offers one-click Sandbox fallback when Live sync fails and supports friendly offline retry", async () => {
+    const user = userEvent.setup();
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      // /health reports live_available=true & default_mode=live
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: "ok",
+          version: "0.1.0",
+          engine_version: "11.1.2",
+          default_mode: "live",
+          live_available: true,
+        }),
+      )
+      // Live /sync fails with 502 flagsmith_unreachable
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            error: {
+              code: "flagsmith_unreachable",
+              message: "Unable to connect to the configured Flagsmith server.",
+              hint: "Start Flagsmith or switch to sandbox mode.",
+            },
+          },
+          502,
+        ),
+      )
+      // One-click Sandbox fallback triggers /sync (sandbox) + /simulate
+      .mockResolvedValueOnce(jsonResponse(sandboxFixture.sync))
+      .mockResolvedValueOnce(jsonResponse(sandboxFixture.simulate));
+
+    render(<App clientConfig={{ fetchFn: fetchMock }} />);
+
+    const notSynced = await screen.findByTestId("empty-state-not-synced");
+    await user.click(within(notSynced).getByRole("button", { name: /sync from flagsmith/i }));
+
+    const liveFailed = await screen.findByTestId("empty-state-live-sync-failed");
+    expect(screen.getByRole("alert")).toHaveTextContent("flagsmith_unreachable");
+
+    // Click one-click Sandbox fallback inside the EmptyState
+    await user.click(within(liveFailed).getByRole("button", { name: /use sandbox instead/i }));
+
+    expect(
+      await screen.findByLabelText("Population flow Sankey diagram for checkout_flow"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
+  });
+
+  it("renders friendly offline state when browser is offline and retries on click", async () => {
+    const user = userEvent.setup();
+    const originalOnLine = navigator.onLine;
+    Object.defineProperty(navigator, "onLine", {
+      value: false,
+      configurable: true,
+    });
+
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: "ok",
+          version: "0.1.0",
+          engine_version: "11.1.2",
+          default_mode: "sandbox",
+          live_available: false,
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse(sandboxFixture.sync))
+      .mockResolvedValueOnce(jsonResponse(sandboxFixture.simulate));
+
+    try {
+      render(<App clientConfig={{ fetchFn: fetchMock }} />);
+
+      const offlineState = await screen.findByTestId("empty-state-offline");
+      Object.defineProperty(navigator, "onLine", {
+        value: true,
+        configurable: true,
+      });
+      window.dispatchEvent(new Event("online"));
+
+      await user.click(within(offlineState).getByRole("button", { name: /retry connection/i }));
+      expect(
+        await screen.findByLabelText("Population flow Sankey diagram for checkout_flow"),
+      ).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(navigator, "onLine", {
+        value: originalOnLine,
+        configurable: true,
+      });
+    }
+  });
 });

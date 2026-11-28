@@ -118,7 +118,7 @@ describe("SankeyFlow", () => {
     const noiseSim: SimulateResponse = {
       snapshot_id: "snap-noise",
       timing_ms: 12.4,
-      cohort_summary: { size: 200, seed: 7, profile: "default", segment_counts: {} },
+      cohort_summary: { size: 200, seed: 7, profile: "default", source: "synthetic", segment_counts: {} },
       sankey: {
         [longFlagName]: {
           flag: longFlagName,

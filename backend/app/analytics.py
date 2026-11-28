@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 
+from app.csv_cohort import neutralize_csv_cell
 from app.schemas import (
     DiffResult,
     DiffSeverity,
@@ -21,6 +22,7 @@ from app.schemas import (
     SankeyNode,
     SegmentImpact,
     SimUser,
+    SimUserTraits,
 )
 
 NO_SEGMENT_LABEL = "No segment (split)"
@@ -213,6 +215,14 @@ def build_sankey(
     }
 
 
+def _safe_sample_traits(traits: SimUserTraits) -> SimUserTraits:
+    raw = traits.model_dump()
+    sanitized = {
+        key: (neutralize_csv_cell(val) if isinstance(val, str) else val) for key, val in raw.items()
+    }
+    return SimUserTraits.model_validate(sanitized)
+
+
 def build_overlap_matrix(
     snapshot: EnvironmentSnapshot,
     rows_by_flag: dict[str, list[EvalRow]],
@@ -258,8 +268,8 @@ def build_overlap_matrix(
                     if user.identifier in colliding_ids:
                         samples.append(
                             SampleUser(
-                                identifier=user.identifier,
-                                traits=user.traits,
+                                identifier=neutralize_csv_cell(user.identifier),
+                                traits=_safe_sample_traits(user.traits),
                                 assigned_variants=dict(user_variants.get(user.identifier) or {}),
                             )
                         )
@@ -300,29 +310,35 @@ def compute_diff(
     base_by_flag = group_rows_by_flag(baseline_rows)
     draft_by_flag = group_rows_by_flag(draft_rows)
 
-    base_map: dict[tuple[str, str], EvalRow] = {
-        (row.identifier, row.flag): row for row in baseline_rows
-    }
-    draft_map: dict[tuple[str, str], EvalRow] = {
-        (row.identifier, row.flag): row for row in draft_rows
-    }
-
     flag_names = [feature.name for feature in snapshot.features]
     impacted_user_ids: set[str] = set()
     migration_counts: Counter[tuple[str, str, str]] = Counter()
 
-    for user in users:
-        uid = user.identifier
-        for flag_name in flag_names:
-            base_row = base_map.get((uid, flag_name))
-            draft_row = draft_map.get((uid, flag_name))
-            if base_row is None or draft_row is None:
-                continue
+    for flag_name in flag_names:
+        base_flag_rows = base_by_flag.get(flag_name) or []
+        draft_flag_rows = draft_by_flag.get(flag_name) or []
+        if not base_flag_rows or not draft_flag_rows:
+            continue
+
+        if len(base_flag_rows) == len(draft_flag_rows) == total_users and all(
+            b.identifier == d.identifier
+            for b, d in zip(base_flag_rows, draft_flag_rows, strict=True)
+        ):
+            paired_rows = zip(base_flag_rows, draft_flag_rows, strict=True)
+        else:
+            draft_by_id = {row.identifier: row for row in draft_flag_rows}
+            paired_rows = (
+                (base_row, draft_by_id[base_row.identifier])
+                for base_row in base_flag_rows
+                if base_row.identifier in draft_by_id
+            )
+
+        for base_row, draft_row in paired_rows:
             if (base_row.enabled, base_row.variant_key) != (
                 draft_row.enabled,
                 draft_row.variant_key,
             ):
-                impacted_user_ids.add(uid)
+                impacted_user_ids.add(base_row.identifier)
                 migration_counts[
                     (flag_name, _eval_state_label(base_row), _eval_state_label(draft_row))
                 ] += 1

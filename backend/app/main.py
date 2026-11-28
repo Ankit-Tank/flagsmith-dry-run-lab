@@ -8,7 +8,7 @@ import time
 from collections import Counter
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 from fastapi import Depends, FastAPI, Request
@@ -17,6 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.analytics import build_overlap_matrix, build_sankey, compute_diff, group_rows_by_flag
 from app.cohort import generate_cohort
 from app.config import Settings, get_settings
+from app.csv_cohort import CSV_MAX_BYTES, CohortCache, parse_csv_cohort
 from app.engine import evaluate_cohort, evaluate_cohort_with_segments
 from app.errors import AppError, register_exception_handlers
 from app.export_md import render_diff_markdown
@@ -24,7 +25,9 @@ from app.flagsmith_client import fetch_environment_document
 from app.linter import lint_environment, lint_simulation
 from app.mutator import apply_draft
 from app.schemas import (
+    CohortSpec,
     CohortSummary,
+    CsvCohortUploadResponse,
     DiffRequest,
     DiffResult,
     EnvironmentSnapshot,
@@ -33,14 +36,18 @@ from app.schemas import (
     LintFinding,
     SimulateRequest,
     SimulateResponse,
+    SimUser,
     SyncRequest,
     SyncResponse,
 )
 from app.security import (
     BodySizeLimitMiddleware,
     InMemoryRateLimiter,
+    JsonLogFormatter,
     LiveSyncThrottle,
+    RequestObservabilityMiddleware,
     SecretRedactingFilter,
+    SecurityHeadersMiddleware,
 )
 from app.snapshots import SnapshotCache, build_snapshot_from_document
 
@@ -90,26 +97,61 @@ def _extract_client_ip(request: Request) -> str:
     return "unknown"
 
 
-def _install_secret_redaction(settings: Settings) -> None:
+def _replace_redactor(target: logging.Filterer, redactor: SecretRedactingFilter) -> None:
+    for existing in list(target.filters):
+        if isinstance(existing, SecretRedactingFilter):
+            target.removeFilter(existing)
+    target.addFilter(redactor)
+
+
+def _configure_logging_and_redaction(settings: Settings) -> None:
     redactor = SecretRedactingFilter(settings.resolve_server_key)
-    for logger_name in ("", "uvicorn", "uvicorn.access", "uvicorn.error", "httpx"):
+    root_logger = logging.getLogger()
+    if not root_logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(JsonLogFormatter())
+        root_logger.addHandler(handler)
+        root_logger.setLevel(logging.INFO)
+    else:
+        for handler in root_logger.handlers:
+            if type(handler) is logging.StreamHandler and not isinstance(
+                handler.formatter, JsonLogFormatter
+            ):
+                handler.setFormatter(JsonLogFormatter())
+            _replace_redactor(handler, redactor)
+
+    for logger_name in (
+        "",
+        "app",
+        "app.access",
+        "uvicorn",
+        "uvicorn.access",
+        "uvicorn.error",
+        "httpx",
+    ):
         target_logger = logging.getLogger(logger_name)
-        if not any(isinstance(f, SecretRedactingFilter) for f in target_logger.filters):
-            target_logger.addFilter(redactor)
+        if logger_name == "app.access" and target_logger.level == logging.NOTSET:
+            target_logger.setLevel(logging.INFO)
+        _replace_redactor(target_logger, redactor)
 
 
 def create_app(
     settings: Settings | None = None,
     snapshot_cache: SnapshotCache | None = None,
+    cohort_cache: CohortCache | None = None,
     http_client: httpx.AsyncClient | None = None,
     rate_limiter: InMemoryRateLimiter | None = None,
     live_throttle: LiveSyncThrottle | None = None,
 ) -> FastAPI:
     """Build and configure the FastAPI application."""
     cfg = settings or get_settings()
-    _install_secret_redaction(cfg)
+    _configure_logging_and_redaction(cfg)
 
     cache = snapshot_cache or SnapshotCache(
+        max_size=8,
+        ttl_seconds=cfg.SNAPSHOT_TTL_SECONDS,
+    )
+    uploaded_cohorts = cohort_cache or CohortCache(
         max_size=8,
         ttl_seconds=cfg.SNAPSHOT_TTL_SECONDS,
     )
@@ -125,6 +167,7 @@ def create_app(
     )
     app.state.settings = cfg
     app.state.snapshot_cache = cache
+    app.state.cohort_cache = uploaded_cohorts
     app.state.http_client = http_client
     app.state.rate_limiter = limiter
     app.state.live_throttle = throttle
@@ -132,14 +175,18 @@ def create_app(
     app.add_middleware(
         BodySizeLimitMiddleware,
         max_bytes=cfg.MAX_REQUEST_BODY_BYTES,
+        path_max_bytes={"/cohort/csv": CSV_MAX_BYTES},
     )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.ALLOWED_ORIGINS,
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Content-Type", "Authorization"],
+        allow_headers=["Content-Type", "Authorization", "X-Request-ID"],
+        expose_headers=["X-Request-ID"],
     )
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(RequestObservabilityMiddleware)
     register_exception_handlers(app)
 
     def _enforce_rate_limit(request: Request) -> None:
@@ -227,17 +274,46 @@ def create_app(
             details={"fresh_snapshot_id": fresh.snapshot_id, "source": fresh.source},
         )
 
+    def _resolve_cohort_users(
+        cohort_spec: CohortSpec,
+    ) -> tuple[list[SimUser], Literal["synthetic", "csv"]]:
+        if cohort_spec.cohort_id:
+            parsed = uploaded_cohorts.get(cohort_spec.cohort_id)
+            if parsed is None:
+                raise AppError(
+                    status_code=409,
+                    code="cohort_expired",
+                    message=(
+                        f"Uploaded CSV cohort '{cohort_spec.cohort_id}' was not found or "
+                        "has expired from cache."
+                    ),
+                    hint="Re-upload the CSV file or reset to a synthetic population.",
+                )
+            return parsed.users, "csv"
+        return generate_cohort(cohort_spec), "synthetic"
+
+    @app.post(
+        "/cohort/csv",
+        response_model=CsvCohortUploadResponse,
+        dependencies=[Depends(_enforce_rate_limit)],
+    )
+    async def upload_csv_cohort(request: Request) -> CsvCohortUploadResponse:
+        raw_bytes = await request.body()
+        parsed = parse_csv_cohort(raw_bytes)
+        uploaded_cohorts.put(parsed)
+        return parsed.response
+
     def _run_diff(
         snapshot: EnvironmentSnapshot,
         payload: DiffRequest,
-    ) -> tuple[DiffResult, list[LintFinding]]:
+    ) -> tuple[DiffResult, list[LintFinding], int]:
         mutated_doc = apply_draft(snapshot.raw_document, payload.draft)
         draft_snapshot = build_snapshot_from_document(
             mutated_doc,
             source=snapshot.source,
             fetched_at=snapshot.fetched_at,
         )
-        users = generate_cohort(payload.cohort)
+        users, _ = _resolve_cohort_users(payload.cohort)
 
         start = time.perf_counter()
         baseline_rows, user_segments = evaluate_cohort_with_segments(snapshot, users)
@@ -256,7 +332,7 @@ def create_app(
         draft_by_flag = group_rows_by_flag(draft_rows)
         draft_sankey = build_sankey(draft_snapshot, draft_by_flag, total_users=len(users))
         draft_lint = lint_simulation(draft_snapshot, draft_sankey, draft_by_flag)
-        return diff_result, draft_lint
+        return diff_result, draft_lint, len(users)
 
     @app.post(
         "/simulate",
@@ -265,7 +341,7 @@ def create_app(
     )
     async def simulate(payload: SimulateRequest) -> SimulateResponse:
         snapshot = await _resolve_snapshot_or_409(payload.snapshot_id)
-        users = generate_cohort(payload.cohort)
+        users, cohort_source = _resolve_cohort_users(payload.cohort)
 
         start = time.perf_counter()
         rows, user_segments = evaluate_cohort_with_segments(snapshot, users)
@@ -293,6 +369,7 @@ def create_app(
                 size=len(users),
                 seed=payload.cohort.seed,
                 profile=payload.cohort.profile,
+                source=cohort_source,
                 segment_counts=dict(sorted(seg_counter.items())),
             ),
             sankey=sankey,
@@ -307,7 +384,7 @@ def create_app(
     )
     async def diff_draft(payload: DiffRequest) -> DiffResult:
         snapshot = await _resolve_snapshot_or_409(payload.snapshot_id)
-        diff_result, _ = _run_diff(snapshot, payload)
+        diff_result, _, _ = _run_diff(snapshot, payload)
         return diff_result
 
     @app.post(
@@ -317,8 +394,14 @@ def create_app(
     )
     async def export_markdown(payload: DiffRequest) -> ExportMdResponse:
         snapshot = await _resolve_snapshot_or_409(payload.snapshot_id)
-        diff_result, draft_lint = _run_diff(snapshot, payload)
-        markdown = render_diff_markdown(snapshot, payload.cohort, diff_result, draft_lint)
+        diff_result, draft_lint, user_count = _run_diff(snapshot, payload)
+        markdown = render_diff_markdown(
+            snapshot,
+            payload.cohort,
+            diff_result,
+            draft_lint,
+            actual_cohort_size=user_count,
+        )
         return ExportMdResponse(markdown=markdown)
 
     return app

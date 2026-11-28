@@ -34,7 +34,14 @@ function TabLoadingFallback() {
 }
 
 export function LabShell() {
-  const { state, lintFindings, setActiveTab, dismissError } = useAppState();
+  const {
+    state,
+    lintFindings,
+    setActiveTab,
+    dismissError,
+    retryLastAction,
+    switchToSandboxAndSync,
+  } = useAppState();
   const tabRefs = useRef<Record<LabTabId, HTMLButtonElement | null>>({
     "population-flow": null,
     "overlap-exposure": null,
@@ -123,7 +130,30 @@ export function LabShell() {
         </div>
       </main>
 
-      <ErrorToast error={state.error} onDismiss={dismissError} />
+      <aside aria-label="Notifications">
+        <ErrorToast
+          error={state.error}
+          onDismiss={dismissError}
+          onRetry={
+            state.lastFailedAction
+              ? () => {
+                  void retryLastAction();
+                }
+              : undefined
+          }
+          retryDisabled={state.loading.health || state.loading.sync || state.loading.simulate}
+          showSandboxFallback={
+            state.mode === "live" &&
+            (state.lastFailedAction === "sync" ||
+              state.error?.code.startsWith("flagsmith_") === true ||
+              state.error?.code === "live_not_configured")
+          }
+          onSwitchToSandbox={() => {
+            void switchToSandboxAndSync();
+          }}
+          sandboxFallbackDisabled={state.loading.sync || state.loading.simulate}
+        />
+      </aside>
     </div>
   );
 }

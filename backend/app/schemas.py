@@ -6,7 +6,7 @@ import math
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator
 
 SourceMode = Literal["live", "sandbox"]
 CohortProfile = Literal["default", "enterprise_heavy", "mobile_heavy"]
@@ -16,21 +16,41 @@ DiffSeverity = Literal["Low", "Moderate", "High"]
 
 
 class CohortSpec(BaseModel):
-    """Parameters controlling synthetic population generation."""
+    """Parameters controlling synthetic population generation or CSV cohort lookup."""
 
     size: int = Field(default=10000, ge=100, le=25000)
     seed: int = 42
     profile: CohortProfile = "default"
+    cohort_id: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class SimUserTraits(BaseModel):
-    """Traits attached to each synthetic user."""
+    """Traits attached to each synthetic or CSV-uploaded user."""
 
-    country: str
-    plan: str
-    device: str
-    app_version: str
-    account_age_days: int = Field(ge=0)
+    model_config = ConfigDict(extra="allow")
+
+    country: str | None = None
+    plan: str | None = None
+    device: str | None = None
+    app_version: str | None = None
+    account_age_days: int | None = Field(default=None, ge=0)
+
+
+class CsvCohortPreviewRow(BaseModel):
+    """Escaped preview row returned after CSV cohort upload."""
+
+    identifier: str
+    traits: dict[str, Any] = Field(default_factory=dict)
+
+
+class CsvCohortUploadResponse(BaseModel):
+    """Response payload for POST /cohort/csv."""
+
+    cohort_id: str
+    size: int = Field(ge=1, le=25000)
+    columns: list[str] = Field(default_factory=list)
+    inferred_types: dict[str, str] = Field(default_factory=dict)
+    preview_rows: list[CsvCohortPreviewRow] = Field(default_factory=list)
 
 
 class SimUser(BaseModel):
@@ -117,6 +137,7 @@ class EnvironmentSnapshot(BaseModel):
     multivariate_flags: list[MultivariateFlagSummary] = Field(default_factory=list)
     lint: list[LintFinding] = Field(default_factory=list)
     raw_document: dict[str, Any] = Field(exclude=True, repr=False)
+    _compiled_eval: Any = PrivateAttr(default=None)
 
 
 class HealthResponse(BaseModel):
@@ -290,11 +311,12 @@ class DiffResult(BaseModel):
 
 
 class CohortSummary(BaseModel):
-    """Summary statistics for the simulated synthetic population."""
+    """Summary statistics for the simulated synthetic or CSV population."""
 
     size: int = Field(ge=0)
     seed: int
     profile: CohortProfile
+    source: Literal["synthetic", "csv"] = "synthetic"
     segment_counts: dict[str, int] = Field(default_factory=dict)
 
 

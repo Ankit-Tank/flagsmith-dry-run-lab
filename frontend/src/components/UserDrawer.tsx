@@ -153,7 +153,9 @@ export function UserDrawer({
                   <code title={flagA} className="max-w-[11rem] truncate font-mono text-indigo-300">
                     {truncateLabel(flagA, 22)}
                   </code>
-                  <span className="text-zinc-500">×</span>
+                  <span aria-hidden="true" className="text-zinc-400">
+                    ×
+                  </span>
                   <code title={flagB} className="max-w-[11rem] truncate font-mono text-cyan-300">
                     {truncateLabel(flagB, 22)}
                   </code>
@@ -204,7 +206,10 @@ export function UserDrawer({
                         {user.identifier}
                       </code>
                       <span className="font-mono text-[11px] text-zinc-400">
-                        {user.traits.account_age_days}d age
+                        {user.traits.account_age_days !== undefined &&
+                        user.traits.account_age_days !== null
+                          ? `${user.traits.account_age_days}d age`
+                          : "csv user"}
                       </span>
                     </div>
 
@@ -252,22 +257,19 @@ export function UserDrawer({
 
                     {/* Traits */}
                     <dl className="grid grid-cols-2 gap-x-3 gap-y-1 rounded border border-border/80 bg-canvas/70 px-2.5 py-2 font-mono text-[11px]">
-                      <div>
-                        <dt className="inline text-zinc-500">plan: </dt>
-                        <dd className="inline text-zinc-200">{user.traits.plan}</dd>
-                      </div>
-                      <div>
-                        <dt className="inline text-zinc-500">device: </dt>
-                        <dd className="inline text-zinc-200">{user.traits.device}</dd>
-                      </div>
-                      <div>
-                        <dt className="inline text-zinc-500">country: </dt>
-                        <dd className="inline text-zinc-200">{user.traits.country}</dd>
-                      </div>
-                      <div>
-                        <dt className="inline text-zinc-500">app: </dt>
-                        <dd className="inline text-zinc-200">{user.traits.app_version}</dd>
-                      </div>
+                      {Object.entries(user.traits)
+                        .filter(
+                          ([key, val]) =>
+                            key !== "account_age_days" && val !== undefined && val !== null,
+                        )
+                        .map(([key, val]) => (
+                          <div key={key}>
+                            <dt className="inline text-zinc-400">
+                              {key === "app_version" ? "app" : key}:{" "}
+                            </dt>
+                            <dd className="inline text-zinc-200">{String(val)}</dd>
+                          </div>
+                        ))}
                     </dl>
                   </li>
                 );

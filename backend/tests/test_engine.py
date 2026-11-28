@@ -7,9 +7,14 @@ from collections import Counter
 from typing import Any
 
 from app.cohort import generate_cohort
-from app.engine import benchmark_evaluate, evaluate_cohort
+from app.engine import benchmark_evaluate, evaluate_cohort, evaluate_cohort_with_segments
 from app.schemas import CohortSpec, EnvironmentSnapshot
 from app.snapshots import build_snapshot_from_document
+from flag_engine.engine import get_evaluation_result
+from flagsmith.mappers import (
+    map_context_and_identity_data_to_context,
+    map_environment_document_to_context,
+)
 
 
 def test_evaluate_sandbox_1000_users_sums_to_1000_per_flag(
@@ -96,3 +101,40 @@ def test_benchmark_helper(sandbox_snapshot: EnvironmentSnapshot) -> None:
     assert metrics["users"] == 1000
     assert metrics["rows"] == 1000 * len(sandbox_snapshot.features)
     assert metrics["elapsed_ms"] >= 0.0
+
+
+def test_optimized_evaluation_matches_uncached_reference_and_repeats(
+    sandbox_document: dict[str, Any],
+) -> None:
+    snap = build_snapshot_from_document(sandbox_document, source="sandbox")
+    users = generate_cohort(CohortSpec(size=250, seed=42, profile="default"))
+
+    first_rows, first_segs = evaluate_cohort_with_segments(snap, users)
+    # Second call reuses snap._compiled_eval; results must be identical.
+    second_rows, second_segs = evaluate_cohort_with_segments(snap, users)
+    assert first_rows == second_rows
+    assert first_segs == second_segs
+
+    # Compare every user x flag against uncached Flagsmith SDK mapper reference.
+    ref_base = map_environment_document_to_context(sandbox_document)  # type: ignore[arg-type]
+    by_uid_flag = {(r.identifier, r.flag): r for r in first_rows}
+
+    for user in users:
+        ref_ctx = map_context_and_identity_data_to_context(
+            ref_base,
+            user.identifier,
+            user.traits.model_dump(),
+        )
+        ref_res = get_evaluation_result(ref_ctx)
+        ref_segs = [
+            str(s["name"])
+            for s in (ref_res.get("segments") or [])
+            if isinstance(s, dict) and s.get("name")
+        ]
+        assert first_segs[user.identifier] == ref_segs
+
+        for flag_name, flag_res in (ref_res.get("flags") or {}).items():
+            row = by_uid_flag[(user.identifier, flag_name)]
+            assert row.enabled == bool(flag_res.get("enabled", False))
+            assert row.value == flag_res.get("value")
+            assert row.reason == str(flag_res.get("reason") or "DEFAULT")

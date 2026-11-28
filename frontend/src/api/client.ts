@@ -12,6 +12,8 @@ export type SegmentImpact = components["schemas"]["SegmentImpact"];
 export type ExportMdResponse = components["schemas"]["ExportMdResponse"];
 export type CohortSpec = components["schemas"]["CohortSpec"];
 export type CohortSummary = components["schemas"]["CohortSummary"];
+export type CsvCohortPreviewRow = components["schemas"]["CsvCohortPreviewRow"];
+export type CsvCohortUploadResponse = components["schemas"]["CsvCohortUploadResponse"];
 export type LintFinding = components["schemas"]["LintFinding"];
 export type DraftChange = components["schemas"]["DraftChange"];
 export type MultivariateFlagSummary = components["schemas"]["MultivariateFlagSummary"];
@@ -82,6 +84,10 @@ export interface ApiClientConfig {
 export interface ApiClient {
   health: (options?: RequestOptions) => Promise<HealthResponse>;
   sync: (mode?: SourceMode, options?: RequestOptions) => Promise<SyncResponse>;
+  uploadCsvCohort: (
+    file: Blob,
+    options?: RequestOptions,
+  ) => Promise<CsvCohortUploadResponse>;
   simulate: (
     body: Omit<SimulateRequest, "overlap_threshold"> & { overlap_threshold?: number },
     options?: SnapshotRequestOptions,
@@ -185,7 +191,7 @@ function combineSignals(
 
 async function requestJson<TResponse>(
   path: string,
-  init: { method: "GET" | "POST"; body?: unknown },
+  init: { method: "GET" | "POST"; body?: unknown; rawBody?: Blob; contentType?: string },
   options: RequestOptions = {},
 ): Promise<TResponse> {
   const baseUrl = resolveApiBaseUrl(options.baseUrl);
@@ -210,13 +216,20 @@ async function requestJson<TResponse>(
   const { signal, cleanup } = combineSignals(timeoutController.signal, options.signal);
 
   try {
+    const headers: Record<string, string> = { Accept: "application/json" };
+    let requestBody: BodyInit | undefined;
+    if (init.rawBody !== undefined) {
+      headers["Content-Type"] = init.contentType ?? "text/csv";
+      requestBody = init.rawBody;
+    } else if (init.body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      requestBody = JSON.stringify(init.body);
+    }
+
     const response = await fetchFn(`${baseUrl}${path}`, {
       method: init.method,
-      headers:
-        init.body !== undefined
-          ? { "Content-Type": "application/json", Accept: "application/json" }
-          : { Accept: "application/json" },
-      body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+      headers,
+      body: requestBody,
       signal,
     });
 
@@ -326,6 +339,17 @@ export async function sync(mode: SourceMode = "sandbox", options?: RequestOption
   return requestJson<SyncResponse>("/sync", { method: "POST", body: payload }, options);
 }
 
+export async function uploadCsvCohort(
+  file: Blob,
+  options?: RequestOptions,
+): Promise<CsvCohortUploadResponse> {
+  return requestJson<CsvCohortUploadResponse>(
+    "/cohort/csv",
+    { method: "POST", rawBody: file, contentType: "text/csv" },
+    options,
+  );
+}
+
 export async function simulate(
   body: Omit<SimulateRequest, "overlap_threshold"> & { overlap_threshold?: number },
   options?: SnapshotRequestOptions,
@@ -390,6 +414,7 @@ export function createApiClient(config: ApiClientConfig = {}): ApiClient {
   return {
     health: (opts) => health(mergeOptions(opts)),
     sync: (mode, opts) => sync(mode, mergeOptions(opts)),
+    uploadCsvCohort: (file, opts) => uploadCsvCohort(file, mergeOptions(opts)),
     simulate: (body, opts) => simulate(body, mergeOptions(opts)),
     diff: (body, opts) => diff(body, mergeOptions(opts)),
     exportMd: (body, opts) => exportMd(body, mergeOptions(opts)),

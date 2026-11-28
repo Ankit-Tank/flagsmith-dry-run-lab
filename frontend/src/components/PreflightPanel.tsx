@@ -89,7 +89,7 @@ export function PreflightPanel({ findings, hasSynced }: PreflightPanelProps) {
                     className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] ${
                       count > 0
                         ? meta.badgeClass
-                        : "border-border bg-canvas text-zinc-500"
+                        : "border-border bg-canvas text-zinc-400"
                     }`}
                   >
                     <span aria-hidden="true">{meta.icon}</span>

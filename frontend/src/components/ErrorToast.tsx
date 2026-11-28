@@ -3,9 +3,22 @@ import type { ApiError } from "../api/client";
 export interface ErrorToastProps {
   error: ApiError | null;
   onDismiss: () => void;
+  onRetry?: () => void;
+  retryDisabled?: boolean;
+  showSandboxFallback?: boolean;
+  onSwitchToSandbox?: () => void;
+  sandboxFallbackDisabled?: boolean;
 }
 
-export function ErrorToast({ error, onDismiss }: ErrorToastProps) {
+export function ErrorToast({
+  error,
+  onDismiss,
+  onRetry,
+  retryDisabled = false,
+  showSandboxFallback = false,
+  onSwitchToSandbox,
+  sandboxFallbackDisabled = false,
+}: ErrorToastProps) {
   if (!error) {
     return null;
   }
@@ -31,6 +44,31 @@ export function ErrorToast({ error, onDismiss }: ErrorToastProps) {
               <span className="font-semibold text-zinc-200">Hint: </span>
               {error.hint}
             </p>
+          ) : null}
+
+          {onRetry || (showSandboxFallback && onSwitchToSandbox) ? (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {onRetry ? (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  disabled={retryDisabled}
+                  className="rounded border border-border bg-surface px-2.5 py-1 text-xs font-medium text-zinc-100 transition hover:border-indigo-400/60 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Retry
+                </button>
+              ) : null}
+              {showSandboxFallback && onSwitchToSandbox ? (
+                <button
+                  type="button"
+                  onClick={onSwitchToSandbox}
+                  disabled={sandboxFallbackDisabled}
+                  className="rounded border border-indigo-400/50 bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Use Sandbox instead
+                </button>
+              ) : null}
+            </div>
           ) : null}
         </div>
         <button

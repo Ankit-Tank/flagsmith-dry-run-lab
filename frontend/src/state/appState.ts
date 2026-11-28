@@ -3,6 +3,7 @@ import type {
   ApiError,
   CohortProfile,
   CohortSpec,
+  CsvCohortUploadResponse,
   DiffResult,
   DraftChange,
   ExportMdResponse,
@@ -43,12 +44,16 @@ export function mergeLintFindings(
   return merged;
 }
 
+export type FailedActionKind = "health" | "sync" | "simulate" | "csv";
+
 export interface AppState {
   health: HealthResponse | null;
   healthStatus: "idle" | "loading" | "ready" | "error";
+  isOffline: boolean;
   mode: SourceMode;
   snapshot: SyncResponse | null;
   cohort: CohortSpec;
+  csvCohort: CsvCohortUploadResponse | null;
   simulation: SimulateResponse | null;
   syncLint: LintFinding[];
   simLint: LintFinding[];
@@ -56,15 +61,18 @@ export interface AppState {
     health: boolean;
     sync: boolean;
     simulate: boolean;
+    csvUpload: boolean;
   };
   waking: boolean;
   error: ApiError | null;
+  lastFailedAction: FailedActionKind | null;
   activeTab: LabTabId;
 }
 
 export const initialAppState: AppState = {
   health: null,
   healthStatus: "idle",
+  isOffline: false,
   mode: "sandbox",
   snapshot: null,
   cohort: {
@@ -72,6 +80,7 @@ export const initialAppState: AppState = {
     seed: COHORT_DEFAULT_SEED,
     profile: "default",
   },
+  csvCohort: null,
   simulation: null,
   syncLint: [],
   simLint: [],
@@ -79,13 +88,16 @@ export const initialAppState: AppState = {
     health: false,
     sync: false,
     simulate: false,
+    csvUpload: false,
   },
   waking: false,
   error: null,
+  lastFailedAction: null,
   activeTab: "population-flow",
 };
 
 export type AppAction =
+  | { type: "SET_OFFLINE"; offline: boolean }
   | { type: "HEALTH_START" }
   | { type: "HEALTH_SUCCESS"; payload: HealthResponse }
   | { type: "HEALTH_ERROR"; error: ApiError }
@@ -93,6 +105,10 @@ export type AppAction =
   | { type: "SET_COHORT_SIZE"; size: number }
   | { type: "SET_COHORT_SEED"; seed: number }
   | { type: "SET_COHORT_PROFILE"; profile: CohortProfile }
+  | { type: "CSV_UPLOAD_START" }
+  | { type: "CSV_UPLOAD_SUCCESS"; payload: CsvCohortUploadResponse }
+  | { type: "CSV_UPLOAD_ERROR"; error: ApiError }
+  | { type: "CLEAR_CSV_COHORT" }
   | { type: "SYNC_START" }
   | { type: "SYNC_SUCCESS"; payload: SyncResponse }
   | { type: "SYNC_ERROR"; error: ApiError }
@@ -106,6 +122,11 @@ export type AppAction =
 
 export function appReducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
+    case "SET_OFFLINE":
+      return {
+        ...state,
+        isOffline: action.offline,
+      };
     case "HEALTH_START":
       return {
         ...state,
@@ -128,6 +149,8 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         mode: nextMode,
         loading: { ...state.loading, health: false },
         error: state.error?.code === "network_error" ? null : state.error,
+        lastFailedAction:
+          state.error?.code === "network_error" ? null : state.lastFailedAction,
       };
     }
     case "HEALTH_ERROR":
@@ -136,6 +159,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         healthStatus: "error",
         loading: { ...state.loading, health: false },
         error: action.error,
+        lastFailedAction: "health",
       };
     case "SET_MODE":
       if (action.mode === "live" && state.health && !state.health.live_available) {
@@ -160,11 +184,46 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         ...state,
         cohort: { ...state.cohort, profile: action.profile },
       };
+    case "CSV_UPLOAD_START":
+      return {
+        ...state,
+        loading: { ...state.loading, csvUpload: true },
+        error: null,
+        lastFailedAction: null,
+      };
+    case "CSV_UPLOAD_SUCCESS":
+      return {
+        ...state,
+        csvCohort: action.payload,
+        cohort: { ...state.cohort, cohort_id: action.payload.cohort_id },
+        loading: { ...state.loading, csvUpload: false },
+        lastFailedAction: null,
+      };
+    case "CSV_UPLOAD_ERROR":
+      return {
+        ...state,
+        loading: { ...state.loading, csvUpload: false },
+        error: action.error,
+        lastFailedAction: "csv",
+      };
+    case "CLEAR_CSV_COHORT": {
+      const nextCohort: CohortSpec = {
+        size: state.cohort.size,
+        seed: state.cohort.seed,
+        profile: state.cohort.profile,
+      };
+      return {
+        ...state,
+        csvCohort: null,
+        cohort: nextCohort,
+      };
+    }
     case "SYNC_START":
       return {
         ...state,
         loading: { ...state.loading, sync: true },
         error: null,
+        lastFailedAction: null,
       };
     case "SYNC_SUCCESS":
       return {
@@ -174,18 +233,21 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         syncLint: action.payload.lint ?? [],
         simLint: [],
         loading: { ...state.loading, sync: false },
+        lastFailedAction: null,
       };
     case "SYNC_ERROR":
       return {
         ...state,
         loading: { ...state.loading, sync: false },
         error: action.error,
+        lastFailedAction: "sync",
       };
     case "SIMULATE_START":
       return {
         ...state,
         loading: { ...state.loading, simulate: true },
         error: null,
+        lastFailedAction: null,
       };
     case "SIMULATE_SUCCESS":
       return {
@@ -193,12 +255,14 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         simulation: action.payload,
         simLint: action.payload.lint ?? [],
         loading: { ...state.loading, simulate: false },
+        lastFailedAction: null,
       };
     case "SIMULATE_ERROR":
       return {
         ...state,
         loading: { ...state.loading, simulate: false },
         error: action.error,
+        lastFailedAction: "simulate",
       };
     case "RESYNC_OBSERVED":
       return {
@@ -211,7 +275,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     case "SET_TAB":
       return { ...state, activeTab: action.tab };
     case "DISMISS_ERROR":
-      return { ...state, error: null };
+      return { ...state, error: null, lastFailedAction: null };
   }
 }
 
@@ -224,8 +288,12 @@ export interface AppContextValue {
   setCohortSeed: (seed: number) => void;
   randomizeSeed: () => void;
   setCohortProfile: (profile: CohortProfile) => void;
-  runSync: () => Promise<void>;
+  uploadCsv: (file: File) => Promise<void>;
+  clearCsvCohort: () => Promise<void>;
+  runSync: (modeOverride?: SourceMode) => Promise<void>;
   runSimulation: () => Promise<void>;
+  switchToSandboxAndSync: () => Promise<void>;
+  retryLastAction: () => Promise<void>;
   runDiff: (draft: Record<string, DraftChange>, overlapThreshold?: number) => Promise<DiffResult>;
   exportMarkdown: (
     draft: Record<string, DraftChange>,

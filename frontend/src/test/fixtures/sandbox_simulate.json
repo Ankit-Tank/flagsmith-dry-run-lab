@@ -141,6 +141,7 @@
       "size": 10000,
       "seed": 42,
       "profile": "default",
+      "source": "synthetic",
       "segment_counts": {
         "beta_testers": 6284,
         "enterprise_users": 1501,

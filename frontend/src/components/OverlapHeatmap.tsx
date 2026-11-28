@@ -211,6 +211,7 @@ export function OverlapHeatmap({ overlap }: OverlapHeatmapProps) {
 
   return (
     <div className="space-y-4">
+      <h2 className="sr-only">Overlap Exposure</h2>
       {/* Explainer + Threshold Slider */}
       <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
         <p className="max-w-2xl text-xs leading-relaxed text-zinc-300">
@@ -230,6 +231,10 @@ export function OverlapHeatmap({ overlap }: OverlapHeatmapProps) {
             max={MAX_THRESHOLD}
             step={1}
             value={threshold}
+            aria-valuemin={MIN_THRESHOLD}
+            aria-valuemax={MAX_THRESHOLD}
+            aria-valuenow={threshold}
+            aria-valuetext={`${threshold}%`}
             onChange={(e) => setThreshold(clampThreshold(Number(e.target.value)))}
             className="h-1.5 w-28 cursor-pointer accent-amber-500 sm:w-32"
           />
@@ -251,15 +256,21 @@ export function OverlapHeatmap({ overlap }: OverlapHeatmapProps) {
           </span>
           <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
             <span className="inline-flex items-center gap-1.5 text-zinc-300">
-              <span className="inline-block h-2.5 w-2.5 rounded-sm bg-slate-800 ring-1 ring-slate-600" />
+              <span
+                aria-hidden="true"
+                className="inline-block h-2.5 w-2.5 rounded-sm bg-slate-800 ring-1 ring-slate-600"
+              />
               Own exposure (diagonal)
             </span>
             <span className="inline-flex items-center gap-1.5 text-indigo-200">
-              <span className="inline-block h-2.5 w-2.5 rounded-sm bg-indigo-900" />
+              <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-sm bg-indigo-900" />
               &le; {threshold}%
             </span>
             <span className="inline-flex items-center gap-1.5 text-amber-200">
-              <span className="inline-block h-2.5 w-2.5 rounded-sm bg-gradient-to-r from-amber-500 to-red-600" />
+              <span
+                aria-hidden="true"
+                className="inline-block h-2.5 w-2.5 rounded-sm bg-gradient-to-r from-amber-500 to-red-600"
+              />
               &gt; {threshold}% risk
             </span>
           </div>
@@ -337,7 +348,9 @@ export function OverlapHeatmap({ overlap }: OverlapHeatmapProps) {
                   <code title={flagA} className="max-w-[10rem] truncate font-mono text-zinc-100">
                     {truncateLabel(flagA, 24)}
                   </code>
-                  <span className="text-zinc-500">×</span>
+                  <span aria-hidden="true" className="text-zinc-400">
+                    ×
+                  </span>
                   <code title={flagB} className="max-w-[10rem] truncate font-mono text-zinc-100">
                     {truncateLabel(flagB, 24)}
                   </code>

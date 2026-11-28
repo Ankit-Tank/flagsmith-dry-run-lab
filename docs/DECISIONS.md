@@ -106,3 +106,20 @@ Log every deviation from `docs/SPEC.md`, file move/rename, API contract adjustme
   3. Include `'unsafe-eval'` in `script-src` and `'unsafe-inline'` in `style-src` of the Nginx `Content-Security-Policy` header because `plotly.js-dist-min` contains `new Function(...)` shader/regl helpers and injects inline SVG styles.
 - **Reason:** Allows internal HTTP container-to-container Flagsmith sync inside Docker Compose without disabling the SSRF/HTTPS guard for external hosts, lets one immutable UI container image run locally or hosted via `API_BASE_URL`, and ensures Plotly charts render cleanly under strict CSP.
 - **Impact:** `docker-compose.yml`, `frontend/Dockerfile`, `frontend/nginx/`, `frontend/index.html`, `frontend/public/config.js`, and `frontend/src/api/client.ts`.
+
+---
+
+## Phase 8 Decisions
+
+### 2026-11-28 — 14. Evaluation Optimizations, 200-User Parity, and Dependency Audit
+- **Decision:**
+  1. Cache the compiled `SDKEvaluationContext`, variation lookup, and control map once per `EnvironmentSnapshot` via `_compiled_eval` (`PrivateAttr`), construct per-user trait dicts and `EvalRow.model_construct(...)` without per-user Pydantic validation overhead, and partition `compute_diff` row comparisons by flag.
+  2. Keep `vitest@3.2.7` in `frontend` `devDependencies` (never bundled into `frontend/dist` or the Nginx container) rather than forcing a breaking major upgrade to `vitest@5.1.2`; production dependencies (`npm audit --omit=dev` and `pip-audit` on `backend/requirements.txt` + `scripts/requirements.txt`) have **0 known vulnerabilities**.
+  3. Scope `.gitleaks.toml` allowlists strictly to the two documented placeholder lines in `.env.example` and local `.venv` / `node_modules` paths for `--no-git` directory scans.
+- **Reason:** Cuts 25k `/simulate` evaluation median to `1593.76 ms` (`p95=1698.68 ms`) and `/diff` evaluation median to `3192.51 ms` (`p95=3211.75 ms`) with **0/800 mismatches** (`200/200` users matched across all 4 flags) against both `Flagsmith(offline_mode=True)` and local Flagsmith OSS `POST /api/v1/identities/`, while preserving zero runtime vulnerabilities and strict secret scanning.
+- **Impact:** `backend/app/schemas.py`, `backend/app/engine.py`, `backend/app/analytics.py`, `scripts/benchmark.py`, `scripts/parity_check.py`, `docs/BENCHMARKS.md`, and `.gitleaks.toml`.
+
+### 2026-11-28 — 15. Optional CSV Cohort Upload API Extension (Task 9)
+- **Decision:** Add `POST /cohort/csv` (raw UTF-8 `text/csv`, max 2 MB, max 25,000 rows) returning a server-cached `cohort_id`, column types, and 5 formula-escaped preview rows; extend `CohortSpec` with optional `cohort_id: str | None = None`, `CohortSummary` with `source: "synthetic" | "csv"` (default `"synthetic"`), and `SimUserTraits` with `ConfigDict(extra="allow")` and optional synthetic defaults.
+- **Reason:** Supports custom CSV user cohorts across `/simulate`, `/diff`, and `/export-md` without breaking any existing v1 contract payloads or adding external dependencies (`python-multipart`).
+- **Impact:** `backend/app/csv_cohort.py`, `backend/app/schemas.py`, `backend/app/engine.py`, `backend/app/main.py`, `frontend/openapi.json`, `frontend/src/api/types.gen.ts`, and `frontend/src/components/ConnectionBar.tsx`.

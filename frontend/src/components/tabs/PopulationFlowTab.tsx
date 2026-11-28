@@ -3,7 +3,20 @@ import { SankeyFlow } from "../SankeyFlow";
 import { useAppState } from "../../state/appState";
 
 export default function PopulationFlowTab() {
-  const { state, checkHealth, runSync, runSimulation } = useAppState();
+  const { state, checkHealth, runSync, runSimulation, switchToSandboxAndSync } = useAppState();
+
+  if (state.isOffline && !state.snapshot) {
+    return (
+      <EmptyState
+        variant="offline"
+        actionLabel="Retry connection"
+        onAction={() => {
+          void checkHealth();
+        }}
+        actionDisabled={state.loading.health}
+      />
+    );
+  }
 
   if (state.healthStatus === "error" && !state.snapshot) {
     return (
@@ -19,6 +32,24 @@ export default function PopulationFlowTab() {
   }
 
   if (!state.snapshot) {
+    if (state.mode === "live" && state.lastFailedAction === "sync" && state.error) {
+      return (
+        <EmptyState
+          variant="live-sync-failed"
+          actionLabel="Use Sandbox instead"
+          onAction={() => {
+            void switchToSandboxAndSync();
+          }}
+          actionDisabled={state.loading.sync}
+          secondaryActionLabel="Retry Live sync"
+          onSecondaryAction={() => {
+            void runSync();
+          }}
+          secondaryActionDisabled={state.loading.sync}
+        />
+      );
+    }
+
     return (
       <EmptyState
         variant="not-synced"

@@ -803,7 +803,7 @@ export function WhatIfLab() {
                                     >
                                       {item.from}
                                     </span>
-                                    <span aria-hidden="true" className="text-zinc-500">
+                                    <span aria-hidden="true" className="text-zinc-400">
                                       -&gt;
                                     </span>
                                     <span
@@ -937,14 +937,16 @@ export function WhatIfLab() {
                         >
                           <div className="flex min-w-0 flex-wrap items-center gap-1.5 font-mono">
                             <span className="text-zinc-100">{pair.flagA}</span>
-                            <span className="text-zinc-500">×</span>
+                            <span aria-hidden="true" className="text-zinc-400">
+                              ×
+                            </span>
                             <span className="text-zinc-100">{pair.flagB}</span>
                           </div>
                           <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
                             <span className="text-zinc-400">
                               {formatPercent(pair.beforePct)} ({formatCount(pair.beforeCount)})
                             </span>
-                            <span aria-hidden="true" className="text-zinc-500">
+                            <span aria-hidden="true" className="text-zinc-400">
                               -&gt;
                             </span>
                             <span className="text-zinc-100">

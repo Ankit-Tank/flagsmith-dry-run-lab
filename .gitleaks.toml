@@ -3,11 +3,20 @@ title = "Flagsmith Dry-Run Lab gitleaks configuration"
 [extend]
 useDefault = true
 
-[allowlist]
-description = "Allow documented placeholder values in .env.example"
+[[allowlists]]
+description = "Allow only documented placeholder credentials in .env.example"
 paths = [
   '''^\.env\.example$''',
 ]
-stopwords = [
-  "replace-me",
+regexTarget = "line"
+regexes = [
+  '''^FLAGSMITH_SERVER_KEY=replace-me$''',
+  '''^SEED_ADMIN_PASSWORD=flagsmith-local-dev-pass$''',
+]
+
+[[allowlists]]
+description = "Exclude local virtualenvs and node_modules during --no-git directory scans"
+paths = [
+  '''(^|[\\/])backend[\\/]\.venv([\\/]|$)''',
+  '''(^|[\\/])frontend[\\/]node_modules([\\/]|$)''',
 ]

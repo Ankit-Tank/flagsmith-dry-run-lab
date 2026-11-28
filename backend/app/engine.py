@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import re
 import time
 from collections.abc import Sequence
 from typing import Any
@@ -10,7 +11,6 @@ from typing import Any
 from flag_engine.engine import get_evaluation_result
 from flag_engine.segments import constants as segment_constants
 from flagsmith.mappers import (
-    map_context_and_identity_data_to_context,
     map_environment_document_to_context,
     map_environment_document_to_identity_overrides_segments,
 )
@@ -47,6 +47,22 @@ _KNOWN_OPERATORS: frozenset[str] = frozenset(
 )
 
 
+def _is_valid_condition_value(operator: str, value: str) -> bool:
+    if operator == segment_constants.REGEX:
+        try:
+            re.compile(value)
+        except re.error:
+            return False
+    elif operator == segment_constants.MODULO:
+        try:
+            divisor_part, _remainder_part = value.split("|")
+            if float(divisor_part) == 0.0:
+                return False
+        except ValueError:
+            return True  # flag_engine safely returns False on non-split/non-float strings
+    return True
+
+
 def _sanitize_rules(rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
     sanitized: list[dict[str, Any]] = []
     for rule in rules:
@@ -61,8 +77,9 @@ def _sanitize_rules(rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
             if not isinstance(cond, dict):
                 continue
             operator = cond.get("operator")
-            if operator not in _KNOWN_OPERATORS:
-                # Replace unknown operator with an unsatisfiable condition so ALL/ANY/NONE
+            raw_val = str(cond.get("value") if cond.get("value") is not None else "")
+            if operator not in _KNOWN_OPERATORS or not _is_valid_condition_value(operator, raw_val):
+                # Replace unknown/invalid operator with an unsatisfiable condition so ALL/ANY/NONE
                 # segments evaluate safely without crashing.
                 clean_conditions.append(
                     {
@@ -76,7 +93,7 @@ def _sanitize_rules(rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     {
                         "property_": cond.get("property_") or "",
                         "operator": operator,
-                        "value": str(cond.get("value") if cond.get("value") is not None else ""),
+                        "value": raw_val,
                     }
                 )
 
@@ -178,45 +195,84 @@ def _build_base_context(raw_document: dict[str, Any]) -> SDKEvaluationContext:
     return base_context
 
 
+def _compile_snapshot_eval(
+    snapshot: EnvironmentSnapshot,
+) -> tuple[SDKEvaluationContext, dict[str, dict[str, str]], dict[str, Any]]:
+    cached = getattr(snapshot, "_compiled_eval", None)
+    if cached is not None:
+        return cached  # type: ignore[no-any-return]
+    base_context = _build_base_context(snapshot.raw_document)
+    variation_lookup, control_values = _build_variation_lookup(snapshot.raw_document)
+    compiled = (base_context, variation_lookup, control_values)
+    snapshot._compiled_eval = compiled
+    return compiled
+
+
+def _user_traits_dict(user: SimUser) -> dict[str, Any]:
+    traits = user.traits
+    payload: dict[str, Any] = {}
+    if traits.country is not None:
+        payload["country"] = traits.country
+    if traits.plan is not None:
+        payload["plan"] = traits.plan
+    if traits.device is not None:
+        payload["device"] = traits.device
+    if traits.app_version is not None:
+        payload["app_version"] = traits.app_version
+    if traits.account_age_days is not None:
+        payload["account_age_days"] = traits.account_age_days
+    extra = getattr(traits, "model_extra", None)
+    if extra:
+        payload.update(extra)
+    return payload
+
+
 def evaluate_cohort_with_segments(
     snapshot: EnvironmentSnapshot,
     users: Sequence[SimUser],
     flags: Sequence[str] | None = None,
 ) -> tuple[list[EvalRow], dict[str, list[str]]]:
     """Evaluate a synthetic population and also return matched segment names per user."""
-    base_context = _build_base_context(snapshot.raw_document)
-    variation_lookup, control_values = _build_variation_lookup(snapshot.raw_document)
+    base_context, variation_lookup, control_values = _compile_snapshot_eval(snapshot)
+    env_ctx = base_context["environment"]
+    features_ctx = base_context["features"]
+    segments_ctx = base_context.get("segments")
 
-    target_flags: list[str]
     if flags is not None:
-        target_flags = list(flags)
+        target_flags = tuple(flags)
     else:
-        target_flags = [feature.name for feature in snapshot.features]
+        target_flags = tuple(feature.name for feature in snapshot.features)
 
     rows: list[EvalRow] = []
+    rows_append = rows.append
     user_segments: dict[str, list[str]] = {}
+    eval_fn = get_evaluation_result
+
     for user in users:
-        traits_dict = user.traits.model_dump()
-        identity_context = map_context_and_identity_data_to_context(
-            base_context,
-            user.identifier,
-            traits_dict,
-        )
-        result = get_evaluation_result(identity_context)
+        uid = user.identifier
+        identity_context: SDKEvaluationContext = {
+            "environment": env_ctx,
+            "features": features_ctx,
+            "segments": segments_ctx,
+            "identity": {
+                "identifier": uid,
+                "traits": _user_traits_dict(user),
+            },
+        }
+        result = eval_fn(identity_context)
         flag_results = result.get("flags") or {}
-        matched_segments = [
+        user_segments[uid] = [
             str(seg["name"])
-            for seg in (result.get("segments") or [])
+            for seg in (result.get("segments") or ())
             if isinstance(seg, dict) and seg.get("name")
         ]
-        user_segments[user.identifier] = matched_segments
 
         for flag_name in target_flags:
             flag_res = flag_results.get(flag_name)
             if flag_res is None:
-                rows.append(
-                    EvalRow(
-                        identifier=user.identifier,
+                rows_append(
+                    EvalRow.model_construct(
+                        identifier=uid,
                         flag=flag_name,
                         enabled=False,
                         variant_key="control",
@@ -240,9 +296,9 @@ def evaluate_cohort_with_segments(
                 control_values=control_values,
             )
 
-            rows.append(
-                EvalRow(
-                    identifier=user.identifier,
+            rows_append(
+                EvalRow.model_construct(
+                    identifier=uid,
                     flag=flag_name,
                     enabled=enabled,
                     variant_key=variant_key,

@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cohort/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload Csv Cohort */
+        post: operations["upload_csv_cohort_cohort_csv_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/simulate": {
         parameters: {
             query?: never;
@@ -95,7 +112,7 @@ export interface components {
     schemas: {
         /**
          * CohortSpec
-         * @description Parameters controlling synthetic population generation.
+         * @description Parameters controlling synthetic population generation or CSV cohort lookup.
          */
         CohortSpec: {
             /**
@@ -114,10 +131,12 @@ export interface components {
              * @enum {string}
              */
             profile: "default" | "enterprise_heavy" | "mobile_heavy";
+            /** Cohort Id */
+            cohort_id?: string | null;
         };
         /**
          * CohortSummary
-         * @description Summary statistics for the simulated synthetic population.
+         * @description Summary statistics for the simulated synthetic or CSV population.
          */
         CohortSummary: {
             /** Size */
@@ -129,10 +148,46 @@ export interface components {
              * @enum {string}
              */
             profile: "default" | "enterprise_heavy" | "mobile_heavy";
+            /**
+             * Source
+             * @default synthetic
+             * @enum {string}
+             */
+            source: "synthetic" | "csv";
             /** Segment Counts */
             segment_counts?: {
                 [key: string]: number;
             };
+        };
+        /**
+         * CsvCohortPreviewRow
+         * @description Escaped preview row returned after CSV cohort upload.
+         */
+        CsvCohortPreviewRow: {
+            /** Identifier */
+            identifier: string;
+            /** Traits */
+            traits?: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * CsvCohortUploadResponse
+         * @description Response payload for POST /cohort/csv.
+         */
+        CsvCohortUploadResponse: {
+            /** Cohort Id */
+            cohort_id: string;
+            /** Size */
+            size: number;
+            /** Columns */
+            columns?: string[];
+            /** Inferred Types */
+            inferred_types?: {
+                [key: string]: string;
+            };
+            /** Preview Rows */
+            preview_rows?: components["schemas"]["CsvCohortPreviewRow"][];
         };
         /**
          * DiffRequest
@@ -445,19 +500,21 @@ export interface components {
         };
         /**
          * SimUserTraits
-         * @description Traits attached to each synthetic user.
+         * @description Traits attached to each synthetic or CSV-uploaded user.
          */
         SimUserTraits: {
             /** Country */
-            country: string;
+            country?: string | null;
             /** Plan */
-            plan: string;
+            plan?: string | null;
             /** Device */
-            device: string;
+            device?: string | null;
             /** App Version */
-            app_version: string;
+            app_version?: string | null;
             /** Account Age Days */
-            account_age_days: number;
+            account_age_days?: number | null;
+        } & {
+            [key: string]: unknown;
         };
         /**
          * SimulateRequest
@@ -610,6 +667,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_csv_cohort_cohort_csv_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CsvCohortUploadResponse"];
                 };
             };
         };

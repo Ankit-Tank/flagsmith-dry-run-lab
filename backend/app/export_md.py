@@ -38,12 +38,22 @@ def render_diff_markdown(
     cohort: CohortSpec,
     diff: DiffResult,
     lint_findings: list[LintFinding],
+    actual_cohort_size: int | None = None,
 ) -> str:
     """Render a deterministic GitHub-PR Markdown impact report.
 
     Excludes non-deterministic timing or wall-clock timestamps from the body so
     identical inputs always yield byte-identical Markdown.
     """
+    cohort_size = actual_cohort_size if actual_cohort_size is not None else cohort.size
+    cohort_line = (
+        f"| Uploaded CSV Cohort | `{cohort_size:,}` users (`{cohort.cohort_id}`) |"
+        if cohort.cohort_id
+        else (
+            f"| Synthetic Cohort | `{cohort_size:,}` users "
+            f"(seed `{cohort.seed}`, profile `{cohort.profile}`) |"
+        )
+    )
     badge = _SEVERITY_BADGE[diff.severity]
     lines: list[str] = [
         "# Flagsmith Dry-Run Lab — What-If Impact Report",
@@ -56,16 +66,13 @@ def render_diff_markdown(
         "|---|---|",
         f"| Snapshot ID | `{snapshot.snapshot_id}` |",
         f"| Source | `{snapshot.source}` ({snapshot.environment_name}) |",
-        (
-            f"| Synthetic Cohort | `{cohort.size:,}` users "
-            f"(seed `{cohort.seed}`, profile `{cohort.profile}`) |"
-        ),
+        cohort_line,
         "",
         "## Blast-Radius KPIs",
         "",
         "| Metric | Value |",
         "|---|---|",
-        f"| Impacted Users | {diff.impacted_users:,} / {cohort.size:,} |",
+        f"| Impacted Users | {diff.impacted_users:,} / {cohort_size:,} |",
         f"| Impacted Share | {diff.impacted_pct:.2f}% |",
         f"| Severity | {diff.severity} |",
         f"| Variant Migrations | {len(diff.migrations)} |",

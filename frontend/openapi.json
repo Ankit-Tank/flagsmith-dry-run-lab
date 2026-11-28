@@ -69,6 +69,24 @@
         }
       }
     },
+    "/cohort/csv": {
+      "post": {
+        "summary": "Upload Csv Cohort",
+        "operationId": "upload_csv_cohort_cohort_csv_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CsvCohortUploadResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/simulate": {
       "post": {
         "summary": "Simulate",
@@ -209,11 +227,24 @@
             ],
             "title": "Profile",
             "default": "default"
+          },
+          "cohort_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cohort Id"
           }
         },
         "type": "object",
         "title": "CohortSpec",
-        "description": "Parameters controlling synthetic population generation."
+        "description": "Parameters controlling synthetic population generation or CSV cohort lookup."
       },
       "CohortSummary": {
         "properties": {
@@ -235,6 +266,15 @@
             ],
             "title": "Profile"
           },
+          "source": {
+            "type": "string",
+            "enum": [
+              "synthetic",
+              "csv"
+            ],
+            "title": "Source",
+            "default": "synthetic"
+          },
           "segment_counts": {
             "additionalProperties": {
               "type": "integer"
@@ -250,7 +290,68 @@
           "profile"
         ],
         "title": "CohortSummary",
-        "description": "Summary statistics for the simulated synthetic population."
+        "description": "Summary statistics for the simulated synthetic or CSV population."
+      },
+      "CsvCohortPreviewRow": {
+        "properties": {
+          "identifier": {
+            "type": "string",
+            "title": "Identifier"
+          },
+          "traits": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Traits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identifier"
+        ],
+        "title": "CsvCohortPreviewRow",
+        "description": "Escaped preview row returned after CSV cohort upload."
+      },
+      "CsvCohortUploadResponse": {
+        "properties": {
+          "cohort_id": {
+            "type": "string",
+            "title": "Cohort Id"
+          },
+          "size": {
+            "type": "integer",
+            "maximum": 25000.0,
+            "minimum": 1.0,
+            "title": "Size"
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "inferred_types": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Inferred Types"
+          },
+          "preview_rows": {
+            "items": {
+              "$ref": "#/components/schemas/CsvCohortPreviewRow"
+            },
+            "type": "array",
+            "title": "Preview Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cohort_id",
+          "size"
+        ],
+        "title": "CsvCohortUploadResponse",
+        "description": "Response payload for POST /cohort/csv."
       },
       "DiffRequest": {
         "properties": {
@@ -941,37 +1042,66 @@
       "SimUserTraits": {
         "properties": {
           "country": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Country"
           },
           "plan": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Plan"
           },
           "device": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Device"
           },
           "app_version": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "App Version"
           },
           "account_age_days": {
-            "type": "integer",
-            "minimum": 0.0,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Account Age Days"
           }
         },
+        "additionalProperties": true,
         "type": "object",
-        "required": [
-          "country",
-          "plan",
-          "device",
-          "app_version",
-          "account_age_days"
-        ],
         "title": "SimUserTraits",
-        "description": "Traits attached to each synthetic user."
+        "description": "Traits attached to each synthetic or CSV-uploaded user."
       },
       "SimulateRequest": {
         "properties": {

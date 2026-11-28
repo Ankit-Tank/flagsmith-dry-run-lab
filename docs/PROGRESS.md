@@ -265,6 +265,67 @@ Access local services while running:
 - **Dry-Run Lab UI:** `http://localhost:3000`
 - **Simulator API:** `http://localhost:8005/docs`
 - **Flagsmith OSS:** `http://localhost:8000`
-- [ ] **Phase 8: Hardening+Benchmarks**
+- [x] **Phase 8: Hardening+Benchmarks**
+  - [x] **Security & Observability (`backend/app/security.py`, `backend/app/main.py`, `backend/tests/test_security.py`, `backend/tests/test_observability.py`):**
+    - `SecurityHeadersMiddleware` enforcing `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Cache-Control: no-store` on all API responses (plus Nginx header verification against `frontend/nginx/default.conf.template`).
+    - `RequestObservabilityMiddleware` + `JsonLogFormatter` emitting single-line JSON access logs with `request_id` (`X-Request-ID` echoed/minted and exposed via CORS), `duration_ms`, `status_code`, and dynamic `SecretRedactingFilter` across loggers and root handlers.
+    - `BodySizeLimitMiddleware` hardened for streaming/chunked payloads (`413 payload_too_large`), OpenAPI schema assertions confirming zero client-supplied URL/host/key fields, per-IP `429` rate limit checks, and HTTPS/host SSRF guard tests.
+  - [x] **SPEC §10 Edge-Case Suite (`backend/tests/test_edge_cases.py`, `backend/app/engine.py`):**
+    - Added deterministic tests for all 19 SPEC §10 edge cases (empty env, no multivariate flags, 1×1 matrix, disabled flags, zero variations, weights > 100, missing keys, ~100% override, zero-size segment, min/max/over-max cohort sizes, same seed determinism, unknown/expired `409` snapshots, upstream 401/403/404/timeout/invalid JSON, unknown document fields, zero denominators, unchanged draft, removed flag draft, unsupported/malformed segment operators, long flag names).
+    - Fixed `_sanitize_rules` in `backend/app/engine.py` to safely neutralize malformed `REGEX` patterns and `0`-divisor `MODULO` rules.
+  - [x] **Benchmarks & Parity (`scripts/benchmark.py`, `scripts/parity_check.py`, `docs/BENCHMARKS.md`, `docs/DECISIONS.md` #14):**
+    - Safe optimizations (`_compile_snapshot_eval` cached once per `EnvironmentSnapshot`, zero per-user `model_dump()`/`resolve_trait_values()` allocations, `EvalRow.model_construct(...)`, flag-partitioned `compute_diff`) verified bit-identical against uncached reference evaluation.
+    - **Measured Benchmark Table (3 warm runs after 1 warmup, `sandbox_environment.json`, `seed=42`, `profile=default`):**
+
+| Users | Endpoint | Eval Median (ms) | Eval p95 (ms) | HTTP Median (ms) | HTTP p95 (ms) |
+|---:|---|---:|---:|---:|---:|
+| 1,000 | `POST /simulate` | 61.67 | 64.20 | 80.32 | 82.56 |
+| 1,000 | `POST /diff` | 118.72 | 121.10 | 153.93 | 154.93 |
+| 5,000 | `POST /simulate` | 323.25 | 336.89 | 398.64 | 407.74 |
+| 5,000 | `POST /diff` | 631.25 | 648.31 | 746.00 | 760.59 |
+| 10,000 | `POST /simulate` | 591.42 | 697.15 | 727.44 | 855.75 |
+| 10,000 | `POST /diff` | 1422.37 | 1462.07 | 1659.81 | 1706.98 |
+| 25,000 | `POST /simulate` | 1593.76 | 1698.68 | 1949.68 | 2098.53 |
+| 25,000 | `POST /diff` | 3192.51 | 3211.75 | 3809.86 | 3890.61 |
+
+    - **200-User Parity (`scripts/parity_check.py`):** **0/800 mismatches** (`200/200` users matched across all 4 flags) against both `Flagsmith(offline_mode=True)` and local Flagsmith OSS `POST /api/v1/identities/`.
+  - [x] **Dependencies & Secrets (`.gitleaks.toml`):**
+    - `pip-audit` (`backend/requirements.txt`, `scripts/requirements.txt`): **0 known vulnerabilities**.
+    - `npm audit --omit=dev` (`frontend`): **0 vulnerabilities** (`vitest@3.2.7` dev-only advisories documented in `docs/DECISIONS.md` #14).
+    - `.gitleaks.toml` scoped strictly to `.env.example` placeholder lines and local `.venv` / `node_modules` paths; `gitleaks` clean across working tree and all 8 commits.
+  - [x] **Accessibility & UX Robustness (`frontend/src/accessibility.test.tsx`, `frontend/src/App.test.tsx`):**
+    - Added `prefers-reduced-motion: reduce` support, WCAG AA `text-zinc-400` contrast fixes, slider `aria-valuenow`/`aria-valuetext` attributes, heading hierarchy (`<h2>` above `<h3>`), offline detection + retry, and one-click `"Use Sandbox instead"` fallback on Live sync failure; `axe-core` passes across all views with 0 violations.
+  - [x] **Optional Stretch — CSV Cohort Upload (`backend/app/csv_cohort.py`, `backend/tests/test_csv_cohort.py`, `ConnectionBar.tsx`, `UserDrawer.tsx`, `docs/DECISIONS.md` #15):**
+    - `POST /cohort/csv` (max 2 MB, max 25,000 rows, UTF-8 only, conservative `bool`/`int`/`float`/`semver`/`str` inference, row-level duplicate & missing-identifier errors, `= + - @` plain-text handling and apostrophe escaping on echoed previews/errors/samples/exports).
+    - Frontend `ConnectionBar` CSV upload, 5-row escaped preview table, `"Using uploaded CSV (N users)"` indicator, `"Reset to synthetic"` button, and dynamic traits in `UserDrawer`.
+  - [x] **Phase 8 Verification Summary:**
+    - **Backend:** `ruff check` & `ruff format --check` clean (33 files); `pytest --cov=app`: **76 passed, 94% coverage**.
+    - **Frontend:** `eslint`, `tsc --noEmit`, & `vite build` clean; `vitest --run`: **41 passed across 12 test files**.
+    - **Live Compose Smoke & Headers:** `scripts/smoke_test.py` **PASSED** (`sandbox` + `live` sync, `/simulate`, `/diff`); live API & Nginx security headers verified; `gitleaks` clean.
+
+### Phase 8 Walkthrough & Verification Commands
+
+```powershell
+# 1. Backend lint, format check, and full pytest suite with coverage
+cd backend
+.\.venv\Scripts\ruff.exe check --config pyproject.toml . ..\scripts
+.\.venv\Scripts\ruff.exe format --check --config pyproject.toml . ..\scripts\benchmark.py ..\scripts\parity_check.py
+.\.venv\Scripts\pytest.exe --cov=app --cov-report=term-missing -q
+cd ..
+
+# 2. Frontend lint, typecheck, Vitest (including axe-core), and build
+cd frontend
+npm run lint
+npm run typecheck
+npm run test -- --run
+npm run build
+cd ..
+
+# 3. Benchmarks, 200-user parity, secret scan, and Compose smoke test
+.\backend\.venv\Scripts\python.exe scripts\benchmark.py
+.\backend\.venv\Scripts\python.exe scripts\parity_check.py --mode offline
+gitleaks detect --config .gitleaks.toml --no-git
+gitleaks detect --config .gitleaks.toml
+```
 - [ ] **Phase 9: Deployment**
 - [ ] **Phase 10: Docs+Video+Submit**
