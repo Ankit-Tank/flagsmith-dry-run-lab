@@ -1,0 +1,42 @@
+# OPTIONAL keep-alive workflow for Render free-tier cold starts.
+#
+# Disabled by default: this workflow skips unless the repository variable
+# `RENDER_HEALTH_URL` (e.g. https://flagsmith-dry-run-lab-api.onrender.com/health)
+# is explicitly set under Settings -> Secrets and variables -> Actions -> Variables.
+#
+# Hosting limits to note before enabling:
+# - Render free web services spin down after 15 minutes of inactivity and include
+#   750 free instance hours/month across a workspace; continuous 24/7 pinging uses
+#   ~720-744 hours/month for a single service.
+# - GitHub Actions schedules may experience delays during peak load; private
+#   repositories have a monthly free-tier runner minute quota (2,000 mins/month).
+
+name: Optional Backend Keep-Alive
+
+on:
+  schedule:
+    - cron: "*/14 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping-health:
+    name: Ping Render /health (optional)
+    if: ${{ vars.RENDER_HEALTH_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Validate and ping health endpoint
+        env:
+          TARGET_URL: ${{ vars.RENDER_HEALTH_URL }}
+        shell: bash
+        run: |
+          if [[ ! "$TARGET_URL" =~ ^https://[^[:space:]]+/health$ ]]; then
+            echo "RENDER_HEALTH_URL must be an https://.../health URL."
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 25 "$TARGET_URL" > /dev/null
+          echo "Keep-alive ping succeeded."
+

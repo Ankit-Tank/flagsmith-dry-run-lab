@@ -52,7 +52,7 @@ const VARIANT_DEFAULTS: Record<
     badge: "BACKEND UNREACHABLE",
     title: "Simulation API is unreachable",
     description:
-      "Could not connect to simulator-api. Confirm the backend is running on port 8005 or retry if the service is still waking up.",
+      "Could not connect to simulator-api. Confirm the backend is running and reachable, or retry if the hosted service is still waking up.",
   },
   "live-sync-failed": {
     badge: "LIVE SYNC UNAVAILABLE",

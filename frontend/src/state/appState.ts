@@ -100,6 +100,7 @@ export type AppAction =
   | { type: "SET_OFFLINE"; offline: boolean }
   | { type: "HEALTH_START" }
   | { type: "HEALTH_SUCCESS"; payload: HealthResponse }
+  | { type: "HEALTH_WAKE_RETRY" }
   | { type: "HEALTH_ERROR"; error: ApiError }
   | { type: "SET_MODE"; mode: SourceMode }
   | { type: "SET_COHORT_SIZE"; size: number }
@@ -148,11 +149,21 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         healthStatus: "ready",
         mode: nextMode,
         loading: { ...state.loading, health: false },
-        error: state.error?.code === "network_error" ? null : state.error,
+        waking: false,
+        error: state.error?.code === "network_error" || state.error?.code === "request_timeout" ? null : state.error,
         lastFailedAction:
-          state.error?.code === "network_error" ? null : state.lastFailedAction,
+          state.error?.code === "network_error" || state.error?.code === "request_timeout"
+            ? null
+            : state.lastFailedAction,
       };
     }
+    case "HEALTH_WAKE_RETRY":
+      return {
+        ...state,
+        healthStatus: state.health ? "ready" : "loading",
+        loading: { ...state.loading, health: false },
+        waking: true,
+      };
     case "HEALTH_ERROR":
       return {
         ...state,

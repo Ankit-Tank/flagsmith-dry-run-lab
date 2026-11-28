@@ -27,6 +27,7 @@ import {
 } from "./appState";
 
 const HEALTH_POLL_INTERVAL_MS = 5_000;
+const MAX_COLD_START_RETRIES = 2;
 
 export interface AppProviderProps {
   children: ReactNode;
@@ -44,6 +45,7 @@ export function AppProvider({
   const [state, dispatch] = useReducer(appReducer, initialAppState);
   const mountedRef = useRef(true);
   const didAutoSyncRef = useRef(false);
+  const wakeRetryCountRef = useRef(0);
   const cohortRef = useRef(state.cohort);
   cohortRef.current = state.cohort;
   const baseUrl = clientConfig?.baseUrl;
@@ -99,6 +101,7 @@ export function AppProvider({
     try {
       const result = await api.health();
       if (mountedRef.current) {
+        wakeRetryCountRef.current = 0;
         dispatch({ type: "HEALTH_SUCCESS", payload: result });
       }
     } catch (err: unknown) {
@@ -111,6 +114,15 @@ export function AppProvider({
                 message: "Unable to reach simulation API.",
                 status: 0,
               });
+        if (
+          apiErr.code === "request_timeout" &&
+          wakeRetryCountRef.current < MAX_COLD_START_RETRIES
+        ) {
+          wakeRetryCountRef.current += 1;
+          dispatch({ type: "HEALTH_WAKE_RETRY" });
+          return;
+        }
+        wakeRetryCountRef.current = 0;
         dispatch({ type: "HEALTH_ERROR", error: apiErr });
       }
     }

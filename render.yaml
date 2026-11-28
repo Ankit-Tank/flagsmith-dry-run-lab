@@ -1,0 +1,29 @@
+# Render Blueprint for Flagsmith Dry-Run Lab backend (simulator-api)
+# Runs on free tiers; sandbox mode needs no Flagsmith instance.
+services:
+  - type: web
+    name: flagsmith-dry-run-lab-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DEFAULT_MODE
+        value: sandbox
+      - key: MAX_COHORT_SIZE
+        value: "25000"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "60"
+      - key: SNAPSHOT_TTL_SECONDS
+        value: "900"
+      # Replace with your exact Vercel or Netlify origin (no trailing slash, never '*').
+      - key: ALLOWED_ORIGINS
+        value: https://REPLACE_WITH_YOUR_UI_ORIGIN.vercel.app
+      # Optional read-only Live Flagsmith configuration (set in Render Dashboard only; never in git).
+      - key: FLAGSMITH_API_URL
+        sync: false
+      - key: FLAGSMITH_SERVER_KEY
+        sync: false
+

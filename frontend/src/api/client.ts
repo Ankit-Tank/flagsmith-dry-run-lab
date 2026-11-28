@@ -281,7 +281,7 @@ async function requestJson<TResponse>(
     throw new ApiError({
       code: "network_error",
       message: `Unable to reach simulation API (${detail}).`,
-      hint: "Ensure simulator-api is running on port 8005 or wait for cold start.",
+      hint: "Ensure simulator-api is running and reachable, or wait for cold start.",
       status: 0,
     });
   } finally {

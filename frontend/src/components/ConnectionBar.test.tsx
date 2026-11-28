@@ -37,6 +37,9 @@ describe("ConnectionBar", () => {
     });
     expect(sandboxBtn).toHaveAttribute("aria-pressed", "true");
     expect(liveBtn).toHaveAttribute("title", expect.stringMatching(/FLAGSMITH_SERVER_KEY/i));
+    expect(screen.getByTestId("live-mode-disabled-note")).toHaveTextContent(
+      /Live off \(no server key\)/i,
+    );
     expect(screen.getByText(/synthetic population/i)).toBeInTheDocument();
     expect(screen.getByText(/never writes to Flagsmith/i)).toBeInTheDocument();
   });

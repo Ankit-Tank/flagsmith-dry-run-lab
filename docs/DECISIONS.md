@@ -123,3 +123,16 @@ Log every deviation from `docs/SPEC.md`, file move/rename, API contract adjustme
 - **Decision:** Add `POST /cohort/csv` (raw UTF-8 `text/csv`, max 2 MB, max 25,000 rows) returning a server-cached `cohort_id`, column types, and 5 formula-escaped preview rows; extend `CohortSpec` with optional `cohort_id: str | None = None`, `CohortSummary` with `source: "synthetic" | "csv"` (default `"synthetic"`), and `SimUserTraits` with `ConfigDict(extra="allow")` and optional synthetic defaults.
 - **Reason:** Supports custom CSV user cohorts across `/simulate`, `/diff`, and `/export-md` without breaking any existing v1 contract payloads or adding external dependencies (`python-multipart`).
 - **Impact:** `backend/app/csv_cohort.py`, `backend/app/schemas.py`, `backend/app/engine.py`, `backend/app/main.py`, `frontend/openapi.json`, `frontend/src/api/types.gen.ts`, and `frontend/src/components/ConnectionBar.tsx`.
+
+---
+
+## Phase 9 Decisions
+
+### 2026-11-28 — 16. Hosted Deployment Port Binding, Cold-Start Polling & Static CSP
+- **Decision:**
+  1. Update `backend/Dockerfile` `CMD` and `HEALTHCHECK` to bind `${PORT:-8005}` instead of hardcoding `8005`, so local `docker-compose.yml` keeps port `8005` while Render's injected `$PORT` binds cleanly.
+  2. Extend `AppContext` `checkHealth` to treat up to 2 consecutive `request_timeout` (`408`) responses as continued cold-start waking (`HEALTH_WAKE_RETRY`), keeping `WakeBanner` visible and continuing the 5s `/health` poll across 30–60s Render wakes (~90s max) instead of aborting with an error toast at 30s. Immediate `network_error` failures still surface `EmptyState("backend-unreachable")` immediately.
+  3. Surface a visible `"Live off (no server key)"` badge (`id="live-mode-hint"`) beside the `Live | Sandbox` toggle in `ConnectionBar` when `live_available` is `false` (preserving `title` and `aria-describedby`).
+  4. In static `vercel.json` and `netlify.toml` headers, allow `connect-src 'self' https: http://localhost:8005 http://127.0.0.1:8005` because static host headers cannot interpolate `VITE_API_BASE_URL` dynamically like Nginx `envsubst`.
+- **Reason:** Ensures zero-config compatibility with Render Docker web services and Vercel/Netlify static hosting while keeping Sandbox mode instant and self-healing across free-tier cold starts.
+- **Impact:** `backend/Dockerfile`, `render.yaml`, `vercel.json`, `netlify.toml`, `frontend/src/state/appState.ts`, `frontend/src/state/AppContext.tsx`, `frontend/src/components/ConnectionBar.tsx`, `frontend/src/components/EmptyState.tsx`, `frontend/src/api/client.ts`, and `docs/DEPLOYMENT.md`.

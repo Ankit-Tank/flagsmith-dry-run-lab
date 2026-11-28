@@ -327,5 +327,33 @@ cd ..
 gitleaks detect --config .gitleaks.toml --no-git
 gitleaks detect --config .gitleaks.toml
 ```
-- [ ] **Phase 9: Deployment**
+- [x] **Phase 9: Deployment**
+  - [x] `backend/Dockerfile` (`${PORT:-8005}` runtime/healthcheck compatibility) & `render.yaml` (`flagsmith-dry-run-lab-api` Docker web service, `plan: free`, `healthCheckPath: /health`, `DEFAULT_MODE=sandbox`, `MAX_COHORT_SIZE=25000`, `RATE_LIMIT_PER_MINUTE=60`, `ALLOWED_ORIGINS` placeholder, and `sync: false` for `FLAGSMITH_API_URL` and `FLAGSMITH_SERVER_KEY`)
+  - [x] `vercel.json` & `netlify.toml` (SPA rewrites, security headers + CSP, asset caching, `VITE_API_BASE_URL` setup, zero secrets in `frontend/dist`)
+  - [x] `docs/DEPLOYMENT.md` (click-by-click Render, Vercel/Netlify, `ALLOWED_ORIGINS` CORS wiring, optional Railway/Render Flagsmith OSS with required secret/credential overrides and `seed_demo.py`, incognito verification checklist, and troubleshooting table)
+  - [x] `.github/workflows/keepalive.yml` (optional `/health` keep-alive workflow, disabled by default unless `vars.RENDER_HEALTH_URL` is configured, documenting Render/GitHub limits)
+  - [x] `scripts/verify_deployment.py` & `backend/tests/test_verify_deployment.py` (verifies UI, `/health`, CORS origin allow/reject, sandbox `/sync` & `/simulate`, and scans response bodies for key-like patterns)
+  - [x] UI hosted-readiness fixes (`AppContext.tsx`, `appState.ts`, `ConnectionBar.tsx`, `EmptyState.tsx`, `client.ts`): keeps `WakeBanner` visible and polls `/health` across >30s cold-start timeouts (up to 2 automatic retries / ~90s), and displays a visible `"Live off (no server key)"` explanation alongside the `aria-describedby` tooltip when `live_available` is `false`
+  - [x] Verification: `ruff check` & `ruff format --check` clean; backend `pytest`: **79 passed**; frontend `eslint`, `tsc --noEmit`, `vitest`: **42 passed across 12 files**, & `vite build` clean (`index` `172.50 kB` / `54.26 kB` gzip, `plotly-vendor` lazy `4,800.21 kB` / `1,490.06 kB` gzip, zero secrets in `frontend/dist`); `gitleaks` clean.
+
+### Phase 9 Walkthrough & Manual Dashboard Steps
+
+Runs on free tiers; sandbox mode needs no Flagsmith instance. After pushing Phase 9 to GitHub, complete these manual steps in each dashboard (see [docs/DEPLOYMENT.md](DEPLOYMENT.md) for click-by-click details):
+
+1. **Render Dashboard (Backend API):**
+   - **New +** → **Blueprint** → select your repository → deploy `render.yaml` (`flagsmith-dry-run-lab-api`).
+   - For Sandbox-only mode, leave `FLAGSMITH_API_URL` and `FLAGSMITH_SERVER_KEY` blank (or `replace-me`) when prompted for `sync: false` vars.
+   - Wait for **Live** status and copy your backend URL (`https://<your-render-service>.onrender.com`).
+2. **Vercel or Netlify Dashboard (Frontend UI):**
+   - Import the same repository (keep Vercel Root Directory `.` so `vercel.json` applies, or keep Netlify Base directory blank so `netlify.toml` applies).
+   - Add **only** `VITE_API_BASE_URL=https://<your-render-service>.onrender.com` (never add `FLAGSMITH_SERVER_KEY`).
+   - Deploy and copy your exact UI origin (`https://<your-ui-origin>`).
+3. **Render Dashboard (CORS Wiring):**
+   - Open `flagsmith-dry-run-lab-api` → **Environment** → set `ALLOWED_ORIGINS` to your exact UI origin (no trailing slash, no `*`) → **Save Changes** and redeploy.
+4. *(Optional)* **Railway or Render (Self-Hosted Flagsmith OSS for Live mode):**
+   - Deploy `postgres:15.5-alpine` + `docker.flagsmith.com/flagsmith/flagsmith:2.295.2` (`migrate`, `serve`, `run-task-processor`), override all playground defaults (`DJANGO_SECRET_KEY`, `WAREHOUSE_CREDENTIALS_SECRET`, DB password, `DJANGO_ALLOWED_HOSTS`, `FLAGSMITH_DOMAIN`, and seed admin credentials), run `scripts/seed_demo.py`, and set `FLAGSMITH_API_URL` + `FLAGSMITH_SERVER_KEY` in Render only.
+5. *(Optional)* **GitHub Repository Variables (Keep-Alive):**
+   - Only if needed during judging, add `RENDER_HEALTH_URL=https://<your-render-service>.onrender.com/health` under **Settings → Secrets and variables → Actions → Variables** (disabled by default otherwise).
+6. **Verify Hosted Deployment:**
+   - Run `.\backend\.venv\Scripts\python.exe scripts\verify_deployment.py --ui-url https://<your-ui-origin> --api-url https://<your-render-service>.onrender.com` and complete the incognito checklist in `docs/DEPLOYMENT.md`.
 - [ ] **Phase 10: Docs+Video+Submit**

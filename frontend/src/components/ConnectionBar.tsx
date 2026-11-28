@@ -113,8 +113,13 @@ export function ConnectionBar() {
               </button>
             </div>
             {liveDisabled ? (
-              <span id="live-mode-hint" className="sr-only">
-                {liveDisabledReason}
+              <span
+                id="live-mode-hint"
+                data-testid="live-mode-disabled-note"
+                title={liveDisabledReason}
+                className="rounded border border-border bg-panel px-2 py-0.5 text-[11px] text-zinc-400"
+              >
+                Live off (no server key)
               </span>
             ) : null}
 

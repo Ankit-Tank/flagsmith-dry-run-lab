@@ -73,6 +73,48 @@ describe("App shell", () => {
     expect(screen.queryByText(/Waking up simulation engine/i)).not.toBeInTheDocument();
   });
 
+  it("keeps WakeBanner visible across a >30s cold-start timeout and recovers on /health poll", async () => {
+    vi.useFakeTimers();
+
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce(
+        (_input, init) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => {
+              reject(new DOMException("Aborted", "AbortError"));
+            });
+          }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: "ok",
+          version: "0.1.0",
+          engine_version: "11.1.2",
+          default_mode: "sandbox",
+          live_available: false,
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse(sandboxFixture.sync))
+      .mockResolvedValueOnce(jsonResponse(sandboxFixture.simulate));
+
+    render(<App clientConfig={{ fetchFn: fetchMock }} />);
+
+    // First /health aborts at 30s; WakeBanner should remain visible while polling retries.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+    expect(screen.getByText(/Waking up simulation engine \(~30-60s\)\.\.\./i)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    // After the 5s poll delay, /health succeeds, WakeBanner hides, and Sandbox views populate.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(screen.queryByText(/Waking up simulation engine/i)).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
   it("renders backend-unreachable, not-synced, and no-multivariate EmptyState variants", async () => {
     const user = userEvent.setup();
     const fetchMock = vi
