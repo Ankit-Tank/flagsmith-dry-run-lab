@@ -94,3 +94,15 @@ Log every deviation from `docs/SPEC.md`, file move/rename, API contract adjustme
   3. **API `MigrationItem` JSON keys:** `MigrationItem` exposes `"from"` and `"to"` via Pydantic field aliases (`populate_by_name=True`) to match `docs/SPEC.md` §6 (`{flag, from, to, count}`), using `"disabled"` when `enabled=False`.
 - **Reason:** Makes snapshot expiration explicit and self-healing for callers while keeping What-If override removal faithful to Flagsmith's segment fallback behavior and `docs/SPEC.md` §§6–7.
 - **Impact:** `backend/app/errors.py`, `backend/app/schemas.py`, `backend/app/mutator.py`, `backend/app/analytics.py`, and `backend/app/main.py`.
+
+---
+
+## Phase 7 Decisions
+
+### 2026-11-28 — 13. Docker Compose Networking, Runtime `/config.js`, and Plotly CSP
+- **Decision:**
+  1. Set `FLAGSMITH_ALLOWED_INSECURE_HOSTS=flagsmith` in `docker-compose.yml` for `simulator-api` alongside `FLAGSMITH_API_URL=http://flagsmith:8000` and `FLAGSMITH_SERVER_KEY_FILE=/shared/flagsmith_server_key`.
+  2. Serve `simulator-ui` on port `3000` using non-root `nginxinc/nginx-unprivileged:1.27.3-alpine`, writing runtime `window.__APP_CONFIG__.API_BASE_URL` into `/config.js` at container start (`frontend/nginx/40-config.sh`) while keeping `resolveApiBaseUrl` precedence `override > window.__APP_CONFIG__ > VITE_API_BASE_URL > localhost fallback`.
+  3. Include `'unsafe-eval'` in `script-src` and `'unsafe-inline'` in `style-src` of the Nginx `Content-Security-Policy` header because `plotly.js-dist-min` contains `new Function(...)` shader/regl helpers and injects inline SVG styles.
+- **Reason:** Allows internal HTTP container-to-container Flagsmith sync inside Docker Compose without disabling the SSRF/HTTPS guard for external hosts, lets one immutable UI container image run locally or hosted via `API_BASE_URL`, and ensures Plotly charts render cleanly under strict CSP.
+- **Impact:** `docker-compose.yml`, `frontend/Dockerfile`, `frontend/nginx/`, `frontend/index.html`, `frontend/public/config.js`, and `frontend/src/api/client.ts`.

@@ -100,12 +100,28 @@ const DEFAULT_BASE_URL = "http://localhost:8005";
 export const REQUEST_TIMEOUT_MS = 30_000;
 export const WAKE_THRESHOLD_MS = 3_000;
 
+interface RuntimeAppConfig {
+  API_BASE_URL?: string;
+}
+
+declare global {
+  interface Window {
+    __APP_CONFIG__?: RuntimeAppConfig;
+  }
+}
+
 export function resolveApiBaseUrl(override?: string): string {
   const fallbackBaseUrl =
     typeof window !== "undefined" && window.location.hostname === "127.0.0.1"
       ? "http://127.0.0.1:8005"
       : DEFAULT_BASE_URL;
-  const raw = override ?? import.meta.env.VITE_API_BASE_URL ?? fallbackBaseUrl;
+  const runtimeRaw =
+    typeof window !== "undefined" ? window.__APP_CONFIG__?.API_BASE_URL : undefined;
+  const runtimeUrl =
+    typeof runtimeRaw === "string" && runtimeRaw.trim().length > 0 ? runtimeRaw : undefined;
+  const viteRaw = import.meta.env.VITE_API_BASE_URL;
+  const viteUrl = typeof viteRaw === "string" && viteRaw.trim().length > 0 ? viteRaw : undefined;
+  const raw = override ?? runtimeUrl ?? viteUrl ?? fallbackBaseUrl;
   return raw.trim().replace(/\/+$/, "") || fallbackBaseUrl;
 }
 

@@ -1,0 +1,170 @@
+# ==============================================================================
+# Flagsmith Dry-Run Lab — Full Local Stack (One-Command Compose)
+#
+# Services:
+#   - postgres + migrate-db + flagsmith + flagsmith-task-processor (port 8000)
+#   - seed (one-shot idempotent setup; writes server key to seed_secrets volume)
+#   - simulator-api (FastAPI + Flagsmith flag engine, port 8005)
+#   - simulator-ui (React + Nginx + runtime /config.js, port 3000)
+#
+# SECURITY WARNING — PLAYGROUND SECRETS ONLY:
+#   The Flagsmith DB password, DJANGO_SECRET_KEY, WAREHOUSE_CREDENTIALS_SECRET,
+#   DJANGO_ALLOWED_HOSTS='*', and local seed admin password below are strictly
+#   LOCAL PLAYGROUND DEFAULTS. NEVER expose Flagsmith or this stack publicly
+#   without replacing every secret and restricting allowed hosts.
+# ==============================================================================
+
+x-flagsmith-env: &flagsmith-env
+  DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-flagsmith-local-dev}@postgres:5432/flagsmith
+  USE_POSTGRES_FOR_ANALYTICS: "true"
+  ENVIRONMENT: production
+  DJANGO_ALLOWED_HOSTS: "*"
+  FLAGSMITH_DOMAIN: localhost:8000
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-dev-only-change-before-public-exposure}
+  WAREHOUSE_CREDENTIALS_SECRET: ${WAREHOUSE_CREDENTIALS_SECRET:-local-dev-only-change-before-public-exposure}
+  TASK_RUN_METHOD: TASK_PROCESSOR
+  PROMETHEUS_ENABLED: "true"
+  EXPERIMENTATION_ENABLED: "true"
+
+volumes:
+  flagsmith_pgdata:
+  seed_secrets:
+
+services:
+  postgres:
+    image: postgres:15.5-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-flagsmith-local-dev}
+      POSTGRES_DB: flagsmith
+    volumes:
+      - flagsmith_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d flagsmith -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
+    mem_limit: 512m
+
+  migrate-db:
+    image: docker.flagsmith.com/flagsmith/flagsmith:2.295.2
+    restart: "no"
+    command: ["migrate"]
+    environment:
+      <<: *flagsmith-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 512m
+
+  flagsmith:
+    image: docker.flagsmith.com/flagsmith/flagsmith:2.295.2
+    restart: unless-stopped
+    command: ["serve"]
+    environment:
+      <<: *flagsmith-env
+    ports:
+      - "${FLAGSMITH_HOST_PORT:-8000}:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/version/', timeout=3)",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+    depends_on:
+      migrate-db:
+        condition: service_completed_successfully
+    mem_limit: 1024m
+
+  flagsmith-task-processor:
+    image: docker.flagsmith.com/flagsmith/flagsmith:2.295.2
+    restart: unless-stopped
+    command: ["run-task-processor"]
+    environment:
+      <<: *flagsmith-env
+    depends_on:
+      migrate-db:
+        condition: service_completed_successfully
+    mem_limit: 512m
+
+  seed:
+    build:
+      context: ./scripts
+      dockerfile: Dockerfile
+    restart: "no"
+    environment:
+      FLAGSMITH_URL: http://flagsmith:8000
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@dryrun.local}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-flagsmith-local-dev-pass}
+      SEED_ORG_NAME: ${SEED_ORG_NAME:-Dry-Run Lab Org}
+      SEED_PROJECT_NAME: ${SEED_PROJECT_NAME:-Dry-Run Lab}
+      SEED_ENV_NAME: ${SEED_ENV_NAME:-Production}
+      KEY_OUTPUT_FILE: /shared/flagsmith_server_key
+    volumes:
+      - seed_secrets:/shared
+    depends_on:
+      flagsmith:
+        condition: service_healthy
+    mem_limit: 256m
+
+  simulator-api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Override standalone defaults for internal Docker Compose networking & live seed
+      FLAGSMITH_API_URL: http://flagsmith:8000
+      FLAGSMITH_ALLOWED_INSECURE_HOSTS: flagsmith
+      FLAGSMITH_SERVER_KEY_FILE: /shared/flagsmith_server_key
+      DEFAULT_MODE: ${COMPOSE_DEFAULT_MODE:-live}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+    volumes:
+      - seed_secrets:/shared:ro
+    ports:
+      - "${API_HOST_PORT:-8005}:8005"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8005/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    mem_limit: 512m
+
+  simulator-ui:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8005}
+    ports:
+      - "${UI_HOST_PORT:-3000}:3000"
+    depends_on:
+      simulator-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    mem_limit: 256m

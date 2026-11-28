@@ -33,6 +33,14 @@ def test_server_key_file_resolution(tmp_path: Path) -> None:
     assert cfg.resolve_server_key() == "fs_test_secret_from_file"
     assert cfg.live_available is True
 
+    # Placeholder FLAGSMITH_SERVER_KEY (e.g. from .env.example) falls through to key file.
+    cfg_with_placeholder = Settings(
+        FLAGSMITH_SERVER_KEY=SecretStr("replace-me"),
+        FLAGSMITH_SERVER_KEY_FILE=secret_file,
+    )
+    assert cfg_with_placeholder.resolve_server_key() == "fs_test_secret_from_file"
+    assert cfg_with_placeholder.live_available is True
+
 
 def test_secret_never_appears_in_repr_or_redacted_logs() -> None:
     secret_value = "fs_very_secret_token_12345"

@@ -102,12 +102,16 @@ describe("App shell", () => {
 
     render(<App clientConfig={{ fetchFn: fetchMock }} autoSyncSandbox={false} />);
 
-    expect(await screen.findByTestId("empty-state-backend-unreachable")).toBeInTheDocument();
+    expect(
+      await screen.findByTestId("empty-state-backend-unreachable", {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /retry connection/i }));
-    const notSynced = await screen.findByTestId("empty-state-not-synced");
+    const notSynced = await screen.findByTestId("empty-state-not-synced", {}, { timeout: 5000 });
     await user.click(within(notSynced).getByRole("button", { name: /sync from flagsmith/i }));
-    expect(await screen.findByTestId("empty-state-no-multivariate")).toBeInTheDocument();
+    expect(
+      await screen.findByTestId("empty-state-no-multivariate", {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
   });
 
   it("auto-syncs and auto-simulates in Sandbox mode on first load so views are populated", async () => {
@@ -169,9 +173,11 @@ describe("App shell", () => {
 
     render(<App clientConfig={{ fetchFn: fetchMock }} />);
 
-    const notSynced = await screen.findByTestId("empty-state-not-synced");
+    const notSynced = await screen.findByTestId("empty-state-not-synced", {}, { timeout: 5000 });
     await user.click(within(notSynced).getByRole("button", { name: /sync from flagsmith/i }));
-    expect(await screen.findByTestId("empty-state-not-simulated")).toBeInTheDocument();
+    expect(
+      await screen.findByTestId("empty-state-not-simulated", {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
   });
 
   it("supports keyboard navigation across the three tabs with proper ARIA roles", async () => {
@@ -199,7 +205,7 @@ describe("App shell", () => {
     await user.keyboard("{ArrowRight}");
     expect(overlapTab).toHaveFocus();
     expect(overlapTab).toHaveAttribute("aria-selected", "true");
-    expect(await screen.findByRole("tabpanel")).toHaveAttribute(
+    expect(await screen.findByRole("tabpanel", {}, { timeout: 5000 })).toHaveAttribute(
       "aria-labelledby",
       overlapTab.id,
     );

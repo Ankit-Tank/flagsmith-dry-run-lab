@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, createApiClient, health, simulate, sync } from "./client";
+import { ApiError, createApiClient, health, resolveApiBaseUrl, simulate, sync } from "./client";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -203,5 +203,19 @@ describe("api client", () => {
 
     await vi.advanceTimersByTimeAsync(30_000);
     await assertion;
+  });
+
+  it("resolves API base URL from runtime window.__APP_CONFIG__ with safe fallback", () => {
+    const previous = window.__APP_CONFIG__;
+    try {
+      window.__APP_CONFIG__ = { API_BASE_URL: "https://sim-api.example.com/" };
+      expect(resolveApiBaseUrl()).toBe("https://sim-api.example.com");
+      expect(resolveApiBaseUrl("http://override.local:9000/")).toBe("http://override.local:9000");
+
+      window.__APP_CONFIG__ = { API_BASE_URL: "   " };
+      expect(resolveApiBaseUrl()).toBe("http://localhost:8005");
+    } finally {
+      window.__APP_CONFIG__ = previous;
+    }
   });
 });

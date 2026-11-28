@@ -219,7 +219,52 @@ npm run typecheck
 npm run test -- --run
 npm run build
 ```
-- [ ] **Phase 7: Docker one-command**
+- [x] **Phase 7: Docker one-command**
+  - [x] `backend/Dockerfile` & `backend/.dockerignore` (multi-stage `python:3.12.8-slim`, `/opt/venv`, non-root UID `10001`, `/health` `HEALTHCHECK`, `uvicorn` on `0.0.0.0:8005`)
+  - [x] `frontend/Dockerfile`, `frontend/.dockerignore`, `frontend/nginx/default.conf.template`, `frontend/nginx/40-config.sh`, `frontend/public/config.js`, `frontend/index.html`, & `frontend/src/api/client.ts` (multi-stage `node:20.18.1-alpine` -> unprivileged `nginxinc/nginx-unprivileged:1.27.3-alpine` on port `3000`, SPA fallback, `gzip`, security headers + CSP, runtime `/config.js` from `API_BASE_URL`)
+  - [x] `scripts/seed_demo.py`, `scripts/smoke_test.py`, & `scripts/Dockerfile` (idempotent Flagsmith OSS bootstrap writing server key `0600` to shared volume `/shared/flagsmith_server_key`; end-to-end smoke test for `/health`, `/sync` sandbox + live, `/simulate`, `/diff`)
+  - [x] `docker-compose.yml`, `Makefile`, `scripts/lab.ps1`, `.env.example`, `.gitattributes`, & `docs/DECISIONS.md` (#13)
+  - [x] Verification: `docker compose config -q` **passed**; `ruff check` & `ruff format --check` clean across `backend/` and `scripts/`; `backend/tests/test_config.py` (`4 passed`, including placeholder fallback to `FLAGSMITH_SERVER_KEY_FILE`); frontend `eslint`, `tsc --noEmit`, `vitest` (`36 passed` across 11 files), & `vite build` clean; `gitleaks` clean. Live Docker Compose validation passed end-to-end:
+    - **Measured image sizes:** `flagsmith-dry-run-lab-simulator-ui` (`85.5 MB`), `flagsmith-dry-run-lab-seed` (`192 MB`), `flagsmith-dry-run-lab-simulator-api` (`241 MB`), `postgres:15.5-alpine` (`345 MB`), `flagsmith:2.295.2` (`540 MB`).
+    - **Measured cold start (`reset` → `up`):** `136.21s` through Postgres healthy, `migrate-db`, `flagsmith` healthy, `seed` idempotent bootstrap, `simulator-api` healthy, and `simulator-ui` HTTP 200 (`/config.js` + CSP/security headers).
+    - **Idempotent re-run & smoke (`seed` rerun + `lab.ps1 up` + `lab.ps1 smoke`):** `[OK] /health` (`engine=11.1.2, default_mode=live, live_available=True`), `[OK] /sync (sandbox)`, `[OK] /sync (live)`, `[OK] /simulate` (`94.11 ms` warm / `239.88 ms` cold), `[OK] /diff` (`494` impacted / `49.4% High`, `192.31 ms`).
+
+### Phase 7 Walkthrough & Windows PowerShell Commands
+
+From the repository root (`f:\flagsmith-dry-run-lab`), ensure Docker Desktop is running, then run:
+
+```powershell
+# 1. Copy example env (no edits required; no secrets committed)
+Copy-Item .env.example .env
+
+# 2. Validate compose config and build/start the full stack
+.\scripts\lab.ps1 config
+.\scripts\lab.ps1 up
+
+# 3. Inspect measured image sizes and running container health
+docker compose images
+docker compose ps
+
+# 4. Run end-to-end smoke test (sandbox + live sync, simulate, and demo diff)
+.\scripts\lab.ps1 smoke
+
+# 5. Verify clean cold-start from scratch (wipes volumes and re-seeds idempotently)
+.\scripts\lab.ps1 reset
+.\scripts\lab.ps1 up
+.\scripts\lab.ps1 smoke
+```
+
+Expected smoke output once containers are healthy:
+- `[OK] /health: engine=..., default_mode=live, live_available=True`
+- `[OK] /sync (sandbox): ...` and `[OK] /sync (live): ...`
+- `[OK] /simulate: size=1000, flags=3, ...`
+- `[OK] /diff: impacted_users=..., migrations=..., ...`
+- `Smoke test PASSED.`
+
+Access local services while running:
+- **Dry-Run Lab UI:** `http://localhost:3000`
+- **Simulator API:** `http://localhost:8005/docs`
+- **Flagsmith OSS:** `http://localhost:8000`
 - [ ] **Phase 8: Hardening+Benchmarks**
 - [ ] **Phase 9: Deployment**
 - [ ] **Phase 10: Docs+Video+Submit**
