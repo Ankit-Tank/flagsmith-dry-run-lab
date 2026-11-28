@@ -1,4 +1,5 @@
 import { EmptyState } from "../EmptyState";
+import { WhatIfLab } from "../WhatIfLab";
 import { useAppState } from "../../state/appState";
 
 export default function WhatIfLabTab() {
@@ -30,15 +31,9 @@ export default function WhatIfLabTab() {
     );
   }
 
-  if (state.snapshot.multivariate_flags?.length === 0) {
+  if ((state.snapshot.multivariate_flags?.length ?? 0) === 0) {
     return <EmptyState variant="no-multivariate" />;
   }
 
-  return (
-    <EmptyState
-      variant="phase-placeholder"
-      title="What-If Lab — Phase 6 placeholder"
-      description={`Snapshot ${state.snapshot.snapshot_id} (${state.snapshot.environment_name}) is ready for in-memory draft edits, blast-radius diffing, and Markdown PR export in Phase 6.`}
-    />
-  );
+  return <WhatIfLab />;
 }

@@ -11,6 +11,9 @@ import {
   createApiClient,
   type ApiClientConfig,
   type CohortProfile,
+  type DiffResult,
+  type DraftChange,
+  type ExportMdResponse,
   type SourceMode,
   type SyncResponse,
 } from "../api/client";
@@ -202,6 +205,72 @@ export function AppProvider({
     await simulateSnapshot(state.snapshot, state.mode);
   }, [simulateSnapshot, state.mode, state.snapshot]);
 
+  const runDiff = useCallback(
+    async (
+      draft: Record<string, DraftChange>,
+      overlapThreshold = 15,
+    ): Promise<DiffResult> => {
+      if (!state.snapshot) {
+        throw new ApiError({
+          code: "not_synced",
+          message: "Sync an environment snapshot before simulating a blast radius.",
+          hint: "Click Sync from Flagsmith first.",
+          status: 400,
+        });
+      }
+      return api.diff(
+        {
+          snapshot_id: state.snapshot.snapshot_id,
+          cohort: cohortRef.current,
+          draft,
+          overlap_threshold: overlapThreshold,
+        },
+        {
+          mode: state.mode,
+          onResync: (fresh) => {
+            if (mountedRef.current) {
+              dispatch({ type: "RESYNC_OBSERVED", payload: fresh });
+            }
+          },
+        },
+      );
+    },
+    [api, state.mode, state.snapshot],
+  );
+
+  const exportMarkdown = useCallback(
+    async (
+      draft: Record<string, DraftChange>,
+      overlapThreshold = 15,
+    ): Promise<ExportMdResponse> => {
+      if (!state.snapshot) {
+        throw new ApiError({
+          code: "not_synced",
+          message: "Sync an environment snapshot before exporting a PR report.",
+          hint: "Click Sync from Flagsmith first.",
+          status: 400,
+        });
+      }
+      return api.exportMd(
+        {
+          snapshot_id: state.snapshot.snapshot_id,
+          cohort: cohortRef.current,
+          draft,
+          overlap_threshold: overlapThreshold,
+        },
+        {
+          mode: state.mode,
+          onResync: (fresh) => {
+            if (mountedRef.current) {
+              dispatch({ type: "RESYNC_OBSERVED", payload: fresh });
+            }
+          },
+        },
+      );
+    },
+    [api, state.mode, state.snapshot],
+  );
+
   useEffect(() => {
     if (
       !autoSyncSandbox ||
@@ -241,6 +310,8 @@ export function AppProvider({
       setCohortProfile,
       runSync,
       runSimulation,
+      runDiff,
+      exportMarkdown,
       setActiveTab,
       dismissError,
     }),
@@ -255,6 +326,8 @@ export function AppProvider({
       setCohortProfile,
       runSync,
       runSimulation,
+      runDiff,
+      exportMarkdown,
       setActiveTab,
       dismissError,
     ],

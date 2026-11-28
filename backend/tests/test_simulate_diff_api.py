@@ -64,6 +64,49 @@ def test_simulate_diff_and_export_md_end_to_end(sandbox_client: TestClient) -> N
     assert "# Flagsmith Dry-Run Lab" in export_a.json()["markdown"]
 
 
+def test_phase6_demo_draft_sandbox_blast_radius_and_deterministic_export(
+    sandbox_client: TestClient,
+) -> None:
+    sync_res = sandbox_client.post("/sync", json={"mode": "sandbox"})
+    assert sync_res.status_code == 200
+    snapshot_id = sync_res.json()["snapshot_id"]
+
+    demo_payload = {
+        "snapshot_id": snapshot_id,
+        "cohort": {"size": 10000, "seed": 42, "profile": "default"},
+        "draft": {
+            "checkout_flow": {
+                "variation_weights": {"variant_a": 10.0, "variant_b": 10.0},
+                "segment_overrides": {"enterprise_users": False},
+            }
+        },
+        "overlap_threshold": 15.0,
+    }
+
+    diff_res = sandbox_client.post("/diff", json=demo_payload)
+    assert diff_res.status_code == 200
+    diff_body = diff_res.json()
+    assert diff_body["impacted_users"] > 0
+    assert diff_body["impacted_pct"] > 0.0
+    assert diff_body["severity"] in {"Low", "Moderate", "High"}
+
+    before_pair = diff_body["overlap_before"]["cells"]["checkout_flow"]["pricing_layout"]
+    after_pair = diff_body["overlap_after"]["cells"]["checkout_flow"]["pricing_layout"]
+    assert after_pair["pct"] < before_pair["pct"]
+
+    md_first = sandbox_client.post("/export-md", json=demo_payload)
+    md_second = sandbox_client.post("/export-md", json=demo_payload)
+    assert md_first.status_code == 200
+    assert md_second.status_code == 200
+    assert md_first.json()["markdown"] == md_second.json()["markdown"]
+    print(
+        f"\n[phase6 demo diff] impacted_users={diff_body['impacted_users']} "
+        f"({diff_body['impacted_pct']}% {diff_body['severity']}), "
+        f"overlap={before_pair['pct']}%->{after_pair['pct']}%, "
+        f"timing_ms={diff_body['timing_ms']}"
+    )
+
+
 def test_unknown_snapshot_returns_409_with_fresh_snapshot_id(
     sandbox_client: TestClient,
 ) -> None:

@@ -180,7 +180,45 @@ npm run typecheck
 npm run test -- --run
 npm run build
 ```
-- [ ] **Phase 6: What-If Lab**
+- [x] **Phase 6: What-If Lab**
+  - [x] `frontend/src/state/appState.ts`, `frontend/src/state/AppContext.tsx` & `frontend/src/api/client.ts` (`runDiff`, `exportMarkdown`, `MigrationItem`/`SegmentImpact` type exports, preserving `409 snapshot_expired` single auto-resync and `WakeBanner` integration)
+  - [x] `frontend/src/utils/draftUtils.ts` (weight normalization `<= 100%` with live `control` remainder, interactive slider adjustment, `DraftChange` builder, `9.9 / 10 / 30 / 30.1` KPI severity classification, top-12 migration cap + `Other` bucket, overlap delta calculation, filename builder, and SPEC §11 demo preset detection)
+  - [x] `frontend/src/components/WhatIfLab.tsx`, `frontend/src/components/ExportReportModal.tsx` & `frontend/src/components/tabs/WhatIfLabTab.tsx` (two-pane Draft Editor & Impact Readout, permanent browser-only badge, accessible sliders with `aria-valuenow`, segment override switches, leading-edge debounce + `No changes to simulate` guard, Hero KPI card, stacked Plotly migration chart + table, Segment Breakdown with `High shock`, Overlap before/after delta, measured `timing_ms`, and plain-text monospace PR Markdown modal with Copy + fallback and `.md` Download)
+  - [x] Frontend & backend verification: `eslint .` & `tsc --noEmit` clean; Vitest `35 passed` across 11 files (`draftUtils.test.ts` 6 tests + `WhatIfLab.test.tsx` 7 tests + all Phase 4/5 tests); `vite build` clean (`index` `164.10 kB` / `52.22 kB` gzip, `WhatIfLabTab` `32.31 kB` / `9.18 kB` gzip, `plotly-vendor` `4,800.21 kB` / `1,490.06 kB` gzip); `backend/tests/test_simulate_diff_api.py` (`5 passed`, including `test_phase6_demo_draft_sandbox_blast_radius_and_deterministic_export` measuring `4,773` impacted users / `47.73%` High, `checkout_flow × pricing_layout` overlap drop `29.37% → 9.55%`, `2510.58 ms`, and byte-identical `/export-md` across two requests)
+
+### Phase 6 Walkthrough & Demo Reproduction Steps
+
+Start the backend (`port 8005`) and frontend (`port 3000`) in two terminals:
+
+```powershell
+# Terminal 1 — backend (from repo root)
+cd backend
+.\.venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8005
+
+# Terminal 2 — frontend dev server (from repo root)
+cd frontend
+npm run dev
+```
+
+Exact clicks to reproduce the **What-If Lab demo moment** against Sandbox (`10,000` synthetic users, seed `42`, `default` profile):
+1. Open `http://localhost:3000` in your browser and wait for the automatic Sandbox `/sync` and `/simulate` to finish.
+2. Click the **What-If Lab** tab (`tabpanel-what-if-lab`). Confirm the permanent badge **"Draft stays in your browser. Nothing is written to Flagsmith."** is visible and **Simulate Blast Radius** is disabled with the **"No changes to simulate"** hint.
+3. Click **Try the demo** in the top bar. This selects `checkout_flow`, sets `variant_a` to `10.0%` and `variant_b` to `10.0%` (`control: 80.0%`, moving from `50/50` to `80/20`), and toggles `enterprise_users` to **"Override disabled"** (`false`).
+4. Click **Simulate Blast Radius**. The Impact Readout displays:
+   - **Blast Radius KPI:** **`4,773 users`** (`47.7%` / exact `47.73%`), **`◆ High (>30%)`**, and measured evaluation timing (e.g., `2510.58 ms` in the TestClient integration check).
+   - **Variant Migrations:** Stacked Plotly bar chart and table showing `variant_b -> control` (`2,105`), `variant_a -> control` (`1,687`), and `variant_a -> variant_b` (`981`).
+   - **Segment Breakdown:** `enterprise_users` marked **`▲ High shock`**.
+   - **Overlap Before vs After:** `checkout_flow × pricing_layout` drops from **`29.4% (2,937)`** to **`9.6% (955)`** (`-19.8 pp`, **`Risk resolved`**).
+5. Click **Export PR report** to open the plain-text monospace Markdown modal, then click **Copy Markdown** (copies to clipboard) or **Download .md** (saves `dry-run-checkout_flow-seed-42.md`).
+
+Verify frontend checks from `frontend/`:
+
+```powershell
+npm run lint
+npm run typecheck
+npm run test -- --run
+npm run build
+```
 - [ ] **Phase 7: Docker one-command**
 - [ ] **Phase 8: Hardening+Benchmarks**
 - [ ] **Phase 9: Deployment**

@@ -3,6 +3,9 @@ import type {
   ApiError,
   CohortProfile,
   CohortSpec,
+  DiffResult,
+  DraftChange,
+  ExportMdResponse,
   HealthResponse,
   LintFinding,
   SimulateResponse,
@@ -223,6 +226,11 @@ export interface AppContextValue {
   setCohortProfile: (profile: CohortProfile) => void;
   runSync: () => Promise<void>;
   runSimulation: () => Promise<void>;
+  runDiff: (draft: Record<string, DraftChange>, overlapThreshold?: number) => Promise<DiffResult>;
+  exportMarkdown: (
+    draft: Record<string, DraftChange>,
+    overlapThreshold?: number,
+  ) => Promise<ExportMdResponse>;
   setActiveTab: (tab: LabTabId) => void;
   dismissError: () => void;
 }
