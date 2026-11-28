@@ -2,6 +2,20 @@
 
 Log every deviation from `docs/SPEC.md`, file move/rename, API contract adjustment, and benchmark/parity finding here.
 
+## Summary & SPEC Deviations Index
+
+| # | Phase | Topic | Status vs `docs/SPEC.md` |
+|---|---|---|---|
+| 1–9 | Phase 0 | Foundation decisions (engine discovery, 2 modes / no BYO-URL, sandbox default, honest free-tier copy, `--with-warehouse` optional, terminology, measured benchmarks, verified linter semantics, OpenAPI TS codegen) | Baseline (`SPEC.md` §2) |
+| 10 | Phase 1–2 | Pinned `flagsmith==6.6.0` mappers + `flagsmith-flag-engine==11.1.2`, `:semver` suffix, segment override mapping | Resolves `SPEC.md` §2 #1 |
+| 11 | Phase 3 | Verified 4 static + 2 simulation-aware linter rules grounded in `docs.flagsmith.com` & `flag_engine` | Resolves `SPEC.md` §2 #8 |
+| 12 | Phase 3 | `409 snapshot_expired` with `fresh_snapshot_id`, segment override removal on `false`, `MigrationItem` `"from"`/`"to"` aliases | Resolves `SPEC.md` §7 open choice |
+| 13 | Phase 7 | 7-service Docker Compose networking (`FLAGSMITH_ALLOWED_INSECURE_HOSTS=flagsmith`), runtime `/config.js`, Plotly CSP | Extends `SPEC.md` §3, §9 |
+| 14 | Phase 8 | `_compile_snapshot_eval` optimization, `0/800` 200-user parity, zero prod CVEs, scoped `.gitleaks.toml` | Resolves `SPEC.md` §10 #7 |
+| 15 | Phase 8 | Optional stretch `POST /cohort/csv` (`csv_cohort.py`), `CohortSpec.cohort_id`, CSV formula neutralization | Extends `SPEC.md` §§6–7 |
+| 16 | Phase 9 | `${PORT:-8005}` Render binding, `HEALTH_WAKE_RETRY` (~90s cold start), `"Live off (no server key)"` UI hint, static host CSP | Extends `SPEC.md` §3, §10 |
+| 17 | Phase 10 | Layout & artifact reconciliation (`sandbox_environment.json` parity-verified without `export_sandbox_snapshot.py`, `docs/ARCHITECTURE.md`, `netlify.toml`, `verify_deployment.py`, `clean_clone_test.*`) | Resolves `SPEC.md` §5 layout |
+
 ## Entry Template
 
 ```markdown
@@ -136,3 +150,15 @@ Log every deviation from `docs/SPEC.md`, file move/rename, API contract adjustme
   4. In static `vercel.json` and `netlify.toml` headers, allow `connect-src 'self' https: http://localhost:8005 http://127.0.0.1:8005` because static host headers cannot interpolate `VITE_API_BASE_URL` dynamically like Nginx `envsubst`.
 - **Reason:** Ensures zero-config compatibility with Render Docker web services and Vercel/Netlify static hosting while keeping Sandbox mode instant and self-healing across free-tier cold starts.
 - **Impact:** `backend/Dockerfile`, `render.yaml`, `vercel.json`, `netlify.toml`, `frontend/src/state/appState.ts`, `frontend/src/state/AppContext.tsx`, `frontend/src/components/ConnectionBar.tsx`, `frontend/src/components/EmptyState.tsx`, `frontend/src/api/client.ts`, and `docs/DEPLOYMENT.md`.
+
+---
+
+## Phase 10 Decisions
+
+### 2026-11-28 — 17. Repository Layout & Artifact Reconciliation Against `docs/SPEC.md`
+- **Decision:** Reconcile `docs/SPEC.md` §5 and `docs/ARCHITECTURE.md` with the final repository artifacts:
+  1. `backend/app/fixtures/sandbox_environment.json` was authored directly to match `scripts/seed_demo.py` and verified for `0/800` evaluation parity via `scripts/parity_check.py`, making the planned `scripts/export_sandbox_snapshot.py` script unnecessary.
+  2. Document the 7-service `docker-compose.yml` topology (`postgres`, `migrate-db`, `flagsmith`, `flagsmith-task-processor`, `seed`, `simulator-api`, `simulator-ui`), `docker-compose.flagsmith.yml`, `Makefile`, and `scripts/lab.ps1`.
+  3. Document additional operational & verification artifacts: `netlify.toml`, `.github/workflows/keepalive.yml`, `scripts/verify_deployment.py`, `scripts/clean_clone_test.sh`, `scripts/clean_clone_test.ps1`, `docs/ARCHITECTURE.md`, `docs/DEMO_SCRIPT.md`, and `docs/SUBMISSION.md`.
+- **Reason:** Keeps documentation strictly faithful to the code and files actually built and verified without inventing unused scripts or modifying `docs/SPEC.md` retroactively.
+- **Impact:** `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, and `README.md`.

@@ -356,4 +356,41 @@ Runs on free tiers; sandbox mode needs no Flagsmith instance. After pushing Phas
    - Only if needed during judging, add `RENDER_HEALTH_URL=https://<your-render-service>.onrender.com/health` under **Settings → Secrets and variables → Actions → Variables** (disabled by default otherwise).
 6. **Verify Hosted Deployment:**
    - Run `.\backend\.venv\Scripts\python.exe scripts\verify_deployment.py --ui-url https://<your-ui-origin> --api-url https://<your-render-service>.onrender.com` and complete the incognito checklist in `docs/DEPLOYMENT.md`.
-- [ ] **Phase 10: Docs+Video+Submit**
+- [x] **Phase 10: Docs+Video+Submit**
+  - [x] Rewrote [`README.md`](../README.md) with all 20 required sections in exact order: title/pitch, CI + stack badges, screenshots, live/video placeholders, "The problem", "What it does", "How Flagsmith is used" (with "Delete Flagsmith test"), exact Quickstart (`git clone`, `cp .env.example .env`, `docker compose up --build`), Windows notes, Hosted/Sandbox mode, "Use it with your own Flagsmith", SPEC §3 architecture diagram, API table, full configuration table, security notes, measured benchmarks/parity copied strictly from `docs/BENCHMARKS.md`, honest limitations (synthetic population, interaction risk, exact supported operators from `backend/app/engine.py`), project layout, troubleshooting table, and contributing/MIT license.
+  - [x] Created [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) verified against the implemented codebase (`docker-compose.yml` 7-container topology, middleware stack, `csv_cohort.py`, `_compile_snapshot_eval`, runtime `/config.js`, and SPEC deviations table) and updated [`docs/DECISIONS.md`](DECISIONS.md) with Summary index + Decision #17.
+  - [x] Created [`docs/DEMO_SCRIPT.md`](DEMO_SCRIPT.md) (2.5-minute timestamped storyboard `0:00–2:30` with exact click paths, `seed=42`, `10,000` users, on-screen text suggestions, and pre-recording checklist).
+  - [x] Captured 4 real UI screenshots into [`docs/screenshots/`](screenshots/README.md) (`01-population-flow.png`, `02-overlap-heatmap-drawer.png`, `03-whatif-diff-lab.png`, `04-pr-export-modal.png`) and documented optional `05-flagsmith-oss-flags.png` capture instructions.
+  - [x] Created [`scripts/clean_clone_test.sh`](../scripts/clean_clone_test.sh) and [`scripts/clean_clone_test.ps1`](../scripts/clean_clone_test.ps1) and verified clean-clone execution (`Copy-Item .env.example .env`, `docker compose up -d --build`, `scripts/smoke_test.py`, full teardown; executed with `-FlagsmithHostPort 18000` because host port `8000` was occupied by an unrelated container).
+  - [x] Created [`docs/SUBMISSION.md`](SUBMISSION.md) submission checklist (Track 3 only, Flagsmith star, public repo, README, video, incognito demo verification, solo entry, >=90 min before Nov 29 2026 8:00 PM IST, confirmation screenshot).
+  - [x] Completed full secrets & git history audit (`gitleaks` over all 10 commits + working tree: 0 leaks; zero `.env` or `.env.seed` history; `.gitleaksignore` verified as a false-positive heading in commit `27c9b9bc`).
+
+### Phase 10 Final Verification Table
+
+| Check | Command | Result | Observed Details |
+|---|---|---|---|
+| Backend ruff check | `backend\.venv\Scripts\ruff.exe check --config backend\pyproject.toml backend scripts` | **PASS** | All checks passed (exit `0`) |
+| Backend ruff format | `backend\.venv\Scripts\ruff.exe format --check --config backend\pyproject.toml backend scripts` | **PASS** | `39 files already formatted` |
+| Backend pytest | `backend\.venv\Scripts\pytest.exe backend -q` | **PASS** | `79 passed` in `30.34s` *(run outside Windows sandbox due to `TestClient` localhost `_fallback_socketpair`)* |
+| Frontend lint | `npm --prefix frontend run lint` | **PASS** | `eslint .` clean |
+| Frontend typecheck | `npm --prefix frontend run typecheck` | **PASS** | `tsc --noEmit` clean |
+| Frontend unit & a11y tests | `npm --prefix frontend run test -- --run` | **PASS** | `42 passed` across `12` test files (`axe-core` clean) |
+| Frontend build | `npm --prefix frontend run build` | **PASS** | `index` `172.50 kB` (`54.26 kB` gzip), `plotly-vendor` lazy `4,800.21 kB` (`1,490.06 kB` gzip) |
+| Docker Compose config | `docker compose config -q` | **PASS** | Validated with exit `0` |
+| Clean-clone Compose + Smoke | `scripts\clean_clone_test.ps1 -FlagsmithHostPort 18000` | **PASS** | `[OK] /health` (`engine=11.1.2, default_mode=live, live_available=True`), `[OK] /sync (sandbox)`, `[OK] /sync (live)`, `[OK] /simulate` (`123.9 ms`), `[OK] /diff` (`483` impacted / `48.3% High`, `217.2 ms`), `Smoke test PASSED.` |
+| Secret scan (full history) | `gitleaks detect --config .gitleaks.toml --verbose` | **PASS** | `10 commits scanned`, `1.10 MB`, `no leaks found` |
+| Secret scan (working tree) | `gitleaks detect --config .gitleaks.toml --no-git --verbose` | **PASS** | `1.75 MB`, `no leaks found` |
+| Committed `.env` check | `git log --all --full-history -- .env .env.seed` | **PASS** | `0` commits touching `.env` or `.env.seed` |
+
+### Phase 10 Walkthrough & Remaining Manual Actions
+
+#### What Was Verified
+1. Rewrote `README.md`, authored `docs/ARCHITECTURE.md`, `docs/DEMO_SCRIPT.md`, `docs/SUBMISSION.md`, and `docs/screenshots/README.md`, and reconciled `docs/DECISIONS.md` (#17).
+2. Captured 4 crisp 1440px UI screenshots in `docs/screenshots/` (`01-population-flow.png` through `04-pr-export-modal.png`) from the running Sandbox build.
+3. Ran `scripts/clean_clone_test.ps1` end-to-end against Docker Desktop (`-FlagsmithHostPort 18000` due to host port `8000` occupancy), confirming clean clone → `.env` copy → full 7-container Compose build/seed → `smoke_test.py` pass → volume & temp-dir teardown.
+
+#### Manual Actions Remaining for You
+1. **Deploy hosted demo (optional Live or Sandbox-default):** Follow [`docs/DEPLOYMENT.md`](DEPLOYMENT.md) to deploy Render (`render.yaml`) + Vercel/Netlify (`vercel.json` / `netlify.toml`), wire `ALLOWED_ORIGINS` and `VITE_API_BASE_URL`, and verify with `scripts/verify_deployment.py` in an Incognito browser window.
+2. **Capture Flagsmith OSS intro screenshot (optional) & record 2.5m demo video:** Follow [`docs/DEMO_SCRIPT.md`](DEMO_SCRIPT.md) (`seed=42`, `10,000` users, `Default` profile; optionally capture `docs/screenshots/05-flagsmith-oss-flags.png`), paste the exported PR report into a real GitHub PR preview, and upload the 1080p video.
+3. **Update `README.md` placeholders & push:** Replace the `[TBD ...]` **Live Demo** and **Demo Video** URLs at the top of [`README.md`](../README.md), commit all Phase 10 files (`"phase 10: add docs, screenshots, clean-clone test, and submission checklist"`), push to `main`, and verify the GitHub Actions CI badge turns green.
+4. **Submit before deadline:** Complete [`docs/SUBMISSION.md`](SUBMISSION.md) (tick **ONLY Track 3**, star `Flagsmith/flagsmith`, confirm public repo & solo registration) at least **90 minutes before Nov 29, 2026, 8:00 PM IST** (by **6:30 PM IST**) and save a screenshot of the confirmation.
