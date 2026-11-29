@@ -6,7 +6,7 @@
   "outputDirectory": "frontend/dist",
   "rewrites": [
     {
-      "source": "/((?!assets/|config\\.js|favicon\\.ico).*)",
+      "source": "/((?!assets/|config\\.js|favicon\\.ico|logo\\.svg).*)",
       "destination": "/index.html"
     }
   ],

@@ -1,5 +1,13 @@
-import { lazy, Suspense, useRef, type KeyboardEvent, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useRef,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { ConnectionBar } from "./components/ConnectionBar";
+import { LogoMark } from "./components/LogoMark";
 import { ErrorToast } from "./components/ErrorToast";
 import { PreflightPanel } from "./components/PreflightPanel";
 import { WakeBanner } from "./components/WakeBanner";
@@ -133,16 +141,10 @@ export function LabShell() {
       <WakeBanner visible={state.waking} />
 
       {/* Brand bar */}
-      <div className="px-3 pt-4 sm:px-6">
+      <div className="rise px-3 pt-4 sm:px-6" style={{ "--d": "0s" } as CSSProperties}>
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="relative inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-accent font-mono text-sm font-bold text-ink shadow-glow"
-            >
-              DR
-              <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-highlight ring-2 ring-canvas" />
-            </span>
+            <LogoMark size={44} className="shrink-0 drop-shadow-[0_0_14px_rgba(186,249,26,0.45)]" />
             <div className="min-w-0">
               <h1 className="truncate text-lg font-medium tracking-tight text-white sm:text-xl">
                 Flagsmith Dry-Run Lab
@@ -170,8 +172,12 @@ export function LabShell() {
         </div>
       </div>
 
-      <ConnectionBar />
-      <PreflightPanel findings={lintFindings} hasSynced={state.snapshot !== null} />
+      <div className="rise" style={{ "--d": "0.12s" } as CSSProperties}>
+        <ConnectionBar />
+      </div>
+      <div className="rise" style={{ "--d": "0.24s" } as CSSProperties}>
+        <PreflightPanel findings={lintFindings} hasSynced={state.snapshot !== null} />
+      </div>
 
       <main className="mx-auto max-w-7xl px-3 pb-36 pt-2 sm:px-6">
         <div

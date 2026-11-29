@@ -190,3 +190,4 @@ Log every deviation from `docs/SPEC.md`, file move/rename, API contract adjustme
   4. Animations respect `prefers-reduced-motion`.
 - **Reason:** Requested total visual transformation. Backend, API contract, calculations, state management and Flagsmith integration are untouched.
 - **Impact:** `frontend/src/**` (components, `index.css`, `tailwind.config.ts`, tests), `frontend/package.json`, CSP configs, docs. Supersedes the Plotly CSP part of #13. Main JS is `184 kB` (`58 kB` gzip) versus a 4.8 MB Plotly chunk before.
+  5. Brand mark (`LogoMark`, `public/logo.svg` favicon), a once-per-session intro splash (`IntroSplash`, skipped under `prefers-reduced-motion`) and staggered `.rise` entrance animations; `samples/demo_cohort_2000_users.csv` added as a demo upload.

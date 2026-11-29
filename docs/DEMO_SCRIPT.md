@@ -100,3 +100,6 @@
 - **Voiceover Beat:**
   - *"You can try the hosted Sandbox demo with zero setup, or run the entire Flagsmith OSS + Dry-Run Lab stack locally with `cp .env.example .env && docker compose up --build`. Delete Flagsmith's Environment Document and flag engine, and nothing here works—Dry-Run Lab brings population-scale foresight directly to Open Source Flagsmith. Thanks for watching!"*
 
+
+
+> Tip: for the CSV segment of the video, upload `samples/demo_cohort_2000_users.csv` (see `samples/README.md`).
