@@ -1,6 +1,8 @@
 <div align="center">
 
-<img src="./docs/assets/banner.svg" alt="Flagsmith Dry-Run Lab: see the blast radius of a flag change before you ship it" width="100%"/>
+<h1>🧪 Flagsmith Dry-Run Lab</h1>
+
+<p><b>See the blast radius of a flag change before you ship it.</b></p>
 
 <br/>
 
