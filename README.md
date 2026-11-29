@@ -48,7 +48,7 @@ Think of it as a **flight simulator for feature-flag changes**.
 
 ### 🎬 Demo video
 
-`[https://youtu.be/5WFm3iBvL_0]` &nbsp;·&nbsp; script: [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md)
+**[▶ Watch the demo on YouTube](https://youtu.be/5WFm3iBvL_0)** &nbsp;·&nbsp; script: [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md)
 
 ---
 
