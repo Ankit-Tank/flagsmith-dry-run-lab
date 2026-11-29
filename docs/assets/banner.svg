@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-label="Flagsmith Dry-Run Lab">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#101312"/>
+      <stop offset="1" stop-color="#1b1f2a"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#BAF91A"/>
+      <stop offset="1" stop-color="#876DFF"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="320" rx="16" fill="url(#bg)"/>
+  <g opacity="0.35" fill="none" stroke="url(#accent)" stroke-width="2">
+    <path d="M0 250 C 200 180, 300 290, 520 220 S 900 160, 1280 230"/>
+    <path d="M0 270 C 220 210, 320 300, 540 245 S 920 190, 1280 255"/>
+  </g>
+  <g>
+    <circle cx="140" cy="120" r="10" fill="#BAF91A"/>
+    <circle cx="190" cy="160" r="7" fill="#876DFF"/>
+    <circle cx="105" cy="170" r="6" fill="#876DFF"/>
+    <circle cx="1140" cy="110" r="10" fill="#876DFF"/>
+    <circle cx="1090" cy="160" r="7" fill="#BAF91A"/>
+    <circle cx="1175" cy="170" r="6" fill="#BAF91A"/>
+  </g>
+  <text x="640" y="140" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="64" font-weight="700" fill="#FFFFFF">Flagsmith Dry-Run Lab</text>
+  <text x="640" y="196" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="26" fill="#BAF91A">See the blast radius of a flag change before you ship it</text>
+  <text x="640" y="250" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18" fill="#9aa4b2">Toggle Wars · Track 3 · Open Source Flagsmith</text>
+</svg>
