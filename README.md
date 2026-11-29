@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="Flagsmith Dry-Run Lab: see the blast radius of a flag change before you ship it" width="100%"/>
+<img src="./docs/assets/banner.svg" alt="Flagsmith Dry-Run Lab: see the blast radius of a flag change before you ship it" width="100%"/>
 
 <br/>
 
@@ -17,7 +17,7 @@
 
 </div>
 
-<img src="docs/assets/divider.svg" alt="" width="100%"/>
+---
 
 ## ✨ In one minute
 
@@ -31,7 +31,7 @@ Think of it as a **flight simulator for feature-flag changes**.
 
 > **Honest hosting note:** Dry-Run Lab runs on free tiers; sandbox needs no Flagsmith. The hosted link opens in **Sandbox** mode, and the first load can take up to a minute while the free backend wakes up (you will see a "Cold Start" card).
 
-<img src="docs/assets/divider.svg" alt="" width="100%"/>
+---
 
 ## 🖼️ See it in action
 
@@ -50,7 +50,7 @@ Think of it as a **flight simulator for feature-flag changes**.
 
 `[ADD VIDEO LINK HERE]` &nbsp;·&nbsp; script: [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md)
 
-<img src="docs/assets/divider.svg" alt="" width="100%"/>
+---
 
 ## 🧩 Features
 
@@ -66,7 +66,7 @@ Think of it as a **flight simulator for feature-flag changes**.
 | 🔌 | **Live + Sandbox** | Live reads your Flagsmith; Sandbox uses a bundled environment so everything works with no account |
 | 🎨 | **Polished UI** | Intro animation, floating tab dock, responsive layouts, keyboard support, reduced-motion support, accessibility tests |
 
-<img src="docs/assets/divider.svg" alt="" width="100%"/>
+---
 
 ## ⚡ Try it in 60 seconds
 
@@ -78,7 +78,7 @@ Open the **[live demo](https://flagsmith-dry-run-lab-livid.vercel.app/)** (Sandb
 
 *(Numbers above were measured in Sandbox mode with seed `42`. With Live Flagsmith they can differ slightly, because Flagsmith's own assignment depends on its feature identifiers.)*
 
-<img src="docs/assets/divider.svg" alt="" width="100%"/>
+---
 
 ## 🔧 How it works
 
@@ -113,7 +113,7 @@ Open the **[live demo](https://flagsmith-dry-run-lab-livid.vercel.app/)** (Sandb
 | Quality | pytest, ruff, vitest, Testing Library, axe-core, ESLint, gitleaks |
 | Packaging | Docker Compose, Render, Vercel/Netlify, GitHub Actions |
 
-<img src="docs/assets/divider.svg" alt="" width="100%"/>
+---
 
 ## 🚀 Quickstart
 
@@ -171,7 +171,7 @@ ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
 
 > The browser never sees the key, and the hosted UI deliberately cannot accept a custom Flagsmith URL (that would be an SSRF risk and would ask users to paste server keys into a third-party app).
 
-<img src="docs/assets/divider.svg" alt="" width="100%"/>
+---
 
 ## ☁️ Deploy your own
 
@@ -217,7 +217,7 @@ All endpoints return JSON. Errors use `{ "error": { "code", "message", "hint", "
 
 </details>
 
-<img src="docs/assets/divider.svg" alt="" width="100%"/>
+---
 
 ## 🔒 Security by design
 
@@ -278,7 +278,7 @@ flagsmith-dry-run-lab/
 
 </details>
 
-<img src="docs/assets/divider.svg" alt="" width="100%"/>
+---
 
 ## 📚 Documentation
 
