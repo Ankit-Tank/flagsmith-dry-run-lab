@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Data, Layout } from "plotly.js-dist-min";
 import { ApiError, type DiffResult, type MultivariateFlagSummary } from "../api/client";
 import { useAppState } from "../state/appState";
 import {
@@ -17,10 +16,10 @@ import {
   reconcileDraftWithSnapshot,
   type FlagDraftState,
 } from "../utils/draftUtils";
-import { formatCount, formatPercent, formatPp, truncateLabel } from "../utils/formatters";
+import { formatCount, formatPercent, formatPp } from "../utils/formatters";
 import { getVariantColor, getVariantStyle } from "../utils/variantColors";
 import { ExportReportModal } from "./ExportReportModal";
-import { PlotlyChart } from "./PlotlyChart";
+import { BlastGauge, MigrationBars } from "./ImpactVisuals";
 
 const SIMULATE_DEBOUNCE_MS = 250;
 
@@ -268,90 +267,27 @@ export function WhatIfLab() {
   const displayedOverlapDeltas =
     affectedOverlapDeltas.length > 0 ? affectedOverlapDeltas : overlapDeltas;
 
-  const migrationChart = (() => {
-    if (!cappedMigrations || (cappedMigrations.items.length === 0 && cappedMigrations.otherCount === 0)) {
-      return null;
-    }
-
-    const categories: string[] = cappedMigrations.items.map(
-      (item) => `${truncateLabel(item.flag, 18)}: ${item.from} -> ${item.to}`,
-    );
-    if (cappedMigrations.otherCount > 0) {
-      categories.push(`Other (${cappedMigrations.otherCount} more)`);
-    }
-
-    const targetVariants = Array.from(
-      new Set([
-        ...cappedMigrations.items.map((item) => item.to),
-        ...(cappedMigrations.otherCount > 0 ? ["other"] : []),
-      ]),
-    );
-
-    const traces: Data[] = targetVariants.map((toVariant) => {
-      const yValues: number[] = cappedMigrations.items.map((item) =>
-        item.to === toVariant ? item.count : 0,
-      );
-      if (cappedMigrations.otherCount > 0) {
-        yValues.push(toVariant === "other" ? cappedMigrations.otherUsers : 0);
-      }
-
-      return {
-        type: "bar",
-        name: toVariant,
-        x: categories,
-        y: yValues,
-        marker: {
-          color: toVariant === "other" ? "#64748b" : getVariantColor(toVariant),
-        },
-        hovertemplate: "%{x}<br>%{y:,} synthetic users<extra>%{fullData.name}</extra>",
-      };
-    });
-
-    const layout: Partial<Layout> = {
-      barmode: "stack",
-      margin: { t: 20, r: 16, b: 96, l: 56 },
-      xaxis: {
-        tickangle: -25,
-        tickfont: { color: "#d4d4f8", size: 11 },
-        fixedrange: true,
-      },
-      yaxis: {
-        title: { text: "Users", font: { color: "#a1a1aa", size: 11 } },
-        gridcolor: "#252b38",
-        tickfont: { color: "#d4d4d8", size: 11 },
-        fixedrange: true,
-      },
-      legend: {
-        orientation: "h",
-        y: 1.14,
-        font: { color: "#d4d4d8", size: 11 },
-      },
-    };
-
-    return { traces, layout };
-  })();
-
   const severity = diffResult ? classifyBlastSeverity(diffResult.impacted_pct) : null;
   const severityStyle = severity ? SEVERITY_STYLES[severity] : null;
 
   return (
     <div className="space-y-4">
       {/* Top Guardrail Badge & Demo Helper Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface px-3 py-2.5 sm:px-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 glass-card rounded-2xl px-3 py-2.5 sm:px-4">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 rounded border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 font-mono text-xs font-medium text-emerald-200">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 font-mono text-xs font-medium text-emerald-200">
             <span aria-hidden="true">●</span>
             Draft stays in your browser. Nothing is written to Flagsmith.
           </span>
           {isDirty ? (
             <span
               data-testid="draft-dirty-indicator"
-              className="rounded border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200"
+              className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-200"
             >
               Unsaved draft ({dirtyFlagCount} {dirtyFlagCount === 1 ? "flag" : "flags"})
             </span>
           ) : (
-            <span className="rounded border border-border bg-panel px-2 py-0.5 font-mono text-[11px] text-zinc-400">
+            <span className="rounded-full border border-border bg-panel px-2 py-0.5 font-mono text-[11px] text-zinc-400">
               Baseline match
             </span>
           )}
@@ -361,7 +297,7 @@ export function WhatIfLab() {
           <button
             type="button"
             onClick={handleApplyDemo}
-            className="inline-flex items-center gap-1.5 rounded-md border border-indigo-400/50 bg-indigo-500/15 px-3 py-1.5 text-xs font-medium text-indigo-200 transition hover:bg-indigo-500/25"
+            className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/50 bg-indigo-500/15 px-3 py-1.5 text-xs font-medium text-indigo-200 transition hover:bg-indigo-500/25"
           >
             Try the demo
           </button>
@@ -377,7 +313,7 @@ export function WhatIfLab() {
           <button
             type="button"
             onClick={() => setSyncNotice(null)}
-            className="rounded border border-amber-500/40 px-2 py-0.5 text-[11px] text-amber-200 hover:bg-amber-500/20"
+            className="rounded-full border border-amber-500/40 px-2 py-0.5 text-[11px] text-amber-200 hover:bg-amber-500/20"
           >
             Dismiss
           </button>
@@ -389,7 +325,7 @@ export function WhatIfLab() {
         {/* Left Pane: Draft Editor */}
         <section
           aria-label="Draft Editor"
-          className="space-y-4 rounded-lg border border-border bg-surface p-3 sm:p-4 lg:col-span-5"
+          className="space-y-4 glass-card rounded-2xl p-3 sm:p-4 lg:col-span-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
             <div>
@@ -399,7 +335,7 @@ export function WhatIfLab() {
               </p>
             </div>
             {currentFlagDirty ? (
-              <span className="rounded border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] text-amber-200">
+              <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] text-amber-200">
                 Edited
               </span>
             ) : null}
@@ -416,7 +352,7 @@ export function WhatIfLab() {
                 value={activeFlag.name}
                 title={activeFlag.name}
                 onChange={(e) => setSelectedFlagName(e.target.value)}
-                className="w-full rounded border border-border bg-canvas px-2.5 py-1.5 font-mono text-xs text-zinc-100"
+                className="w-full rounded-full border border-border bg-canvas px-2.5 py-1.5 font-mono text-xs text-zinc-100"
               >
                 {multivariateFlags.map((flag) => {
                   const flagDirty = isFlagDraftDirty(flag, draftByFlag[flag.name]);
@@ -443,7 +379,7 @@ export function WhatIfLab() {
                 aria-checked={currentDraft.enabled}
                 aria-label={`Enable ${activeFlag.name}`}
                 onClick={handleToggleEnabled}
-                className={`inline-flex items-center gap-2 rounded-md border px-2.5 py-1 font-mono text-xs font-medium transition ${
+                className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 font-mono text-xs font-medium transition ${
                   currentDraft.enabled
                     ? "border-emerald-500/40 bg-emerald-500/20 text-emerald-200"
                     : "border-rose-500/40 bg-rose-500/20 text-rose-200"
@@ -461,14 +397,14 @@ export function WhatIfLab() {
           </div>
 
           {/* Multivariate Weight Sliders */}
-          <div className="space-y-3 rounded-md border border-border bg-panel/50 p-3">
+          <div className="space-y-3 rounded-2xl border border-white/5 bg-white/[0.03] p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-300">
+              <h3 className="text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-500">
                 Multivariate Weights
               </h3>
               <span
                 data-testid="control-remainder-display"
-                className="rounded border border-zinc-500/40 bg-zinc-500/15 px-2 py-0.5 font-mono text-[11px] text-zinc-200"
+                className="rounded-full border border-zinc-500/40 bg-zinc-500/15 px-2 py-0.5 font-mono text-[11px] text-zinc-200"
               >
                 control: {formatPercent(controlRemainder)}{" "}
                 <span className="text-zinc-400">
@@ -560,8 +496,8 @@ export function WhatIfLab() {
           </div>
 
           {/* Segment Overrides */}
-          <div className="space-y-2.5 rounded-md border border-border bg-panel/50 p-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-300">
+          <div className="space-y-2.5 rounded-2xl border border-white/5 bg-white/[0.03] p-3">
+            <h3 className="text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-500">
               Segment Overrides
             </h3>
             {(activeFlag.segment_overrides ?? []).length === 0 ? (
@@ -594,7 +530,7 @@ export function WhatIfLab() {
                         aria-checked={isOverrideActive}
                         aria-label={`Disable this override in the draft: ${segmentName}`}
                         onClick={() => handleToggleOverride(segmentName)}
-                        className={`shrink-0 rounded border px-2.5 py-1 text-[11px] font-medium transition ${
+                        className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                           isOverrideActive
                             ? "border-amber-500/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
                             : "border-emerald-500/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
@@ -618,7 +554,7 @@ export function WhatIfLab() {
                   void handleSimulateDiff();
                 }}
                 disabled={!isDirty || isSimulating}
-                className="flex-1 rounded-md border border-indigo-400/50 bg-indigo-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex-1 rounded-full border border-indigo-400/50 bg-indigo-600 px-3 py-2 text-xs font-semibold text-ink transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isSimulating ? "Simulating..." : "Simulate Blast Radius"}
               </button>
@@ -626,7 +562,7 @@ export function WhatIfLab() {
                 type="button"
                 onClick={handleResetDraft}
                 disabled={!isDirty}
-                className="rounded-md border border-border bg-panel px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-zinc-500 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-full border border-border bg-panel px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-zinc-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Reset draft
               </button>
@@ -665,7 +601,7 @@ export function WhatIfLab() {
         {/* Right Pane: Impact Readout */}
         <section
           aria-label="Impact Readout"
-          className="space-y-4 rounded-lg border border-border bg-surface p-3 sm:p-4 lg:col-span-7"
+          className="space-y-4 glass-card rounded-2xl p-3 sm:p-4 lg:col-span-7"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
             <div>
@@ -682,7 +618,7 @@ export function WhatIfLab() {
               onClick={() => {
                 void handleExportMd();
               }}
-              className="rounded-md border border-border bg-panel px-3 py-1.5 text-xs font-medium text-zinc-100 transition hover:border-indigo-400/60 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-full border border-border bg-panel px-3 py-1.5 text-xs font-medium text-zinc-100 transition hover:border-indigo-400/60 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isExporting ? "Exporting..." : "Export PR report"}
             </button>
@@ -700,43 +636,44 @@ export function WhatIfLab() {
               {severityStyle && severity ? (
                 <div
                   data-testid="blast-radius-kpi-card"
-                  className={`rounded-lg border bg-panel/80 p-4 ${severityStyle.cardBorder}`}
+                  className={`relative overflow-hidden rounded-2xl border bg-gradient-to-br from-panel/90 to-canvas/60 p-5 ${severityStyle.cardBorder}`}
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1">
-                      <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+                  <div className="grid items-center gap-5 sm:grid-cols-[minmax(0,1fr)_auto]">
+                    <div className="space-y-3">
+                      <span className="text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-500">
                         Blast Radius (Synthetic Population)
                       </span>
                       <div className="flex flex-wrap items-baseline gap-3">
-                        <span className="font-mono text-2xl font-bold text-zinc-50">
+                        <span className="text-4xl font-medium tracking-tight text-white lime-text-glow">
                           {formatCount(diffResult.impacted_users)} users
                         </span>
-                        <span className="font-mono text-lg font-semibold text-indigo-300">
+                        <span className="font-mono text-lg font-medium text-accent-soft">
                           {formatPercent(diffResult.impacted_pct)}
                         </span>
                       </div>
+                      <span
+                        data-testid="blast-severity-badge"
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-xs font-semibold ${severityStyle.badgeClass}`}
+                      >
+                        <span aria-hidden="true">{severityStyle.icon}</span>
+                        <span>{severityStyle.rangeLabel}</span>
+                      </span>
+                      <p className="font-mono text-[11px] leading-relaxed text-zinc-400">
+                        Evaluated in {diffResult.timing_ms.toFixed(2)} ms locally (synthetic
+                        population, zero writes to Flagsmith).
+                      </p>
                     </div>
-
-                    <span
-                      data-testid="blast-severity-badge"
-                      className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-xs font-semibold ${severityStyle.badgeClass}`}
-                    >
-                      <span aria-hidden="true">{severityStyle.icon}</span>
-                      <span>{severityStyle.rangeLabel}</span>
-                    </span>
+                    <div className="mx-auto w-full max-w-[300px]">
+                      <BlastGauge pct={diffResult.impacted_pct} severity={severity} />
+                    </div>
                   </div>
-
-                  <p className="mt-2 font-mono text-[11px] text-zinc-400">
-                    Evaluated in {diffResult.timing_ms.toFixed(2)} ms locally (synthetic population,
-                    zero writes to Flagsmith).
-                  </p>
                 </div>
               ) : null}
 
               {/* (b) Variant Migration View */}
-              <div className="space-y-3 rounded-lg border border-border bg-panel/50 p-3 sm:p-4">
+              <div className="space-y-3 rounded-2xl border border-white/5 bg-white/[0.03] p-3 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-200">
+                  <h3 className="text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-500">
                     Variant Migrations
                   </h3>
                   {cappedMigrations && cappedMigrations.totalCount > 12 ? (
@@ -747,35 +684,16 @@ export function WhatIfLab() {
                 </div>
 
                 {!cappedMigrations || cappedMigrations.items.length === 0 ? (
-                  <p className="rounded border border-border bg-canvas/70 px-3 py-2 text-xs text-zinc-400">
+                  <p className="rounded-full border border-border bg-canvas/70 px-3 py-2 text-xs text-zinc-400">
                     0 synthetic users changed variant assignment under this draft.
                   </p>
                 ) : (
                   <>
-                    {migrationChart ? (
-                      <PlotlyChart
-                        data={migrationChart.traces}
-                        layout={migrationChart.layout}
-                        height={280}
-                        ariaLabel="Variant migration bar chart"
-                        textAlternative={
-                          <ul>
-                            {cappedMigrations.items.map((item) => (
-                              <li key={`${item.flag}-${item.from}-${item.to}`}>
-                                {item.flag}: {item.from} -&gt; {item.to} ({formatCount(item.count)}{" "}
-                                users)
-                              </li>
-                            ))}
-                            {cappedMigrations.otherCount > 0 ? (
-                              <li>
-                                Other ({cappedMigrations.otherCount} more transitions):{" "}
-                                {formatCount(cappedMigrations.otherUsers)} users
-                              </li>
-                            ) : null}
-                          </ul>
-                        }
-                      />
-                    ) : null}
+                    <MigrationBars
+                      items={cappedMigrations.items}
+                      otherCount={cappedMigrations.otherCount}
+                      otherUsers={cappedMigrations.otherUsers}
+                    />
 
                     <div className="w-full overflow-x-auto">
                       <table
@@ -799,7 +717,7 @@ export function WhatIfLab() {
                                 <td className="py-1.5 pr-3">
                                   <span className="inline-flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
                                     <span
-                                      className={`rounded border px-1.5 py-0.5 ${fromStyle.badgeClass}`}
+                                      className={`rounded-full border px-1.5 py-0.5 ${fromStyle.badgeClass}`}
                                     >
                                       {item.from}
                                     </span>
@@ -807,7 +725,7 @@ export function WhatIfLab() {
                                       -&gt;
                                     </span>
                                     <span
-                                      className={`rounded border px-1.5 py-0.5 ${toStyle.badgeClass}`}
+                                      className={`rounded-full border px-1.5 py-0.5 ${toStyle.badgeClass}`}
                                     >
                                       {item.to}
                                     </span>
@@ -838,10 +756,14 @@ export function WhatIfLab() {
               </div>
 
               {/* (c) Segment Breakdown Table */}
-              <div className="space-y-2.5 rounded-lg border border-border bg-panel/50 p-3 sm:p-4">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-200">
+              <div className="space-y-2.5 rounded-2xl border border-white/5 bg-white/[0.03] p-3 sm:p-4">
+                <h3 className="text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-500">
                   Segment Breakdown
                 </h3>
+                <p className="text-[11px] text-zinc-400">
+                  A user counts in every segment they match, so segment totals can exceed the
+                  cohort size.
+                </p>
                 {sortedSegments.length === 0 ? (
                   <p className="text-xs text-zinc-400">No segments evaluated.</p>
                 ) : (
@@ -874,7 +796,7 @@ export function WhatIfLab() {
                             </td>
                             <td className="py-1.5">
                               {seg.high_shock ? (
-                                <span className="inline-flex items-center gap-1 rounded border border-rose-500/40 bg-rose-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-rose-200">
+                                <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/40 bg-rose-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-rose-200">
                                   <span aria-hidden="true">▲</span>
                                   High shock
                                 </span>
@@ -891,9 +813,9 @@ export function WhatIfLab() {
               </div>
 
               {/* (d) Overlap Before vs After */}
-              <div className="space-y-2.5 rounded-lg border border-border bg-panel/50 p-3 sm:p-4">
+              <div className="space-y-2.5 rounded-2xl border border-white/5 bg-white/[0.03] p-3 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-200">
+                  <h3 className="text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-500">
                     Overlap Before vs After
                   </h3>
                   <span className="font-mono text-[11px] text-zinc-400">
@@ -953,7 +875,7 @@ export function WhatIfLab() {
                               {formatPercent(pair.afterPct)} ({formatCount(pair.afterCount)})
                             </span>
                             <span
-                              className={`rounded border px-1.5 py-0.5 ${
+                              className={`rounded-full border px-1.5 py-0.5 ${
                                 pair.deltaPct < 0
                                   ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200"
                                   : pair.deltaPct > 0
@@ -963,7 +885,7 @@ export function WhatIfLab() {
                             >
                               {formatPp(pair.deltaPct)}
                             </span>
-                            <span className={`rounded border px-1.5 py-0.5 ${riskBadge.cls}`}>
+                            <span className={`rounded-full border px-1.5 py-0.5 ${riskBadge.cls}`}>
                               {riskBadge.label}
                             </span>
                           </div>

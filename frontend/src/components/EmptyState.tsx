@@ -90,11 +90,11 @@ export function EmptyState({
 
   return (
     <div
-      className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-surface/70 px-4 py-10 text-center sm:px-8"
+      className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-4 py-10 text-center sm:px-8"
       data-testid={`empty-state-${variant}`}
     >
       <span
-        className={`mb-3 inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wide ${
+        className={`mb-3 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wide ${
           isError
             ? "border-rose-500/40 bg-rose-500/10 text-rose-200"
             : "border-indigo-500/30 bg-indigo-500/10 text-indigo-300"
@@ -112,7 +112,7 @@ export function EmptyState({
               type="button"
               onClick={onAction}
               disabled={actionDisabled}
-              className="inline-flex items-center gap-2 rounded-md border border-indigo-400/50 bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-full border border-indigo-400/50 bg-indigo-600 px-4 py-2 text-sm font-medium text-ink transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {actionLabel}
             </button>
@@ -122,7 +122,7 @@ export function EmptyState({
               type="button"
               onClick={onSecondaryAction}
               disabled={secondaryActionDisabled}
-              className="inline-flex items-center gap-2 rounded-md border border-border bg-panel px-4 py-2 text-sm font-medium text-zinc-100 transition hover:border-indigo-400/60 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-full border border-border bg-panel px-4 py-2 text-sm font-medium text-zinc-100 transition hover:border-indigo-400/60 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
             >
               {secondaryActionLabel}
             </button>

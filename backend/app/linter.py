@@ -178,7 +178,11 @@ def lint_simulation(
             ]
             if deviating:
                 top_variant, top_dev = max(deviating, key=lambda item: abs(item[1]))
-                if seg_total_counts:
+                sankey_explained = any(
+                    an.code == "DEVIATION_EXPLAINED_BY_OVERRIDE" and an.variant == top_variant
+                    for an in sankey.anomalies
+                )
+                if seg_total_counts and sankey_explained:
                     seg_list = ", ".join(sorted(seg_total_counts))
                     findings.append(
                         LintFinding(
@@ -204,8 +208,8 @@ def lint_simulation(
                             flag=mv_flag.name,
                             message=(
                                 f"Observed '{top_variant}' share on '{mv_flag.name}' deviates by "
-                                f"{top_dev:+.2f} pp from target (> 2 pp) with no active segment "
-                                "override explaining it (sample noise or small cohort)."
+                                f"{top_dev:+.2f} pp from target (> 2 pp) and no segment "
+                                "override explains it (sample noise or small cohort)."
                             ),
                             fix_hint=(
                                 "Increase cohort size or verify variation weight configuration."

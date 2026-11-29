@@ -21,11 +21,20 @@ export const COHORT_MAX_SIZE = 25_000;
 export const COHORT_DEFAULT_SIZE = 10_000;
 export const COHORT_DEFAULT_SEED = 42;
 
-export function clampCohortSize(raw: number): number {
+export function clampCohortSize(raw: number, max: number = COHORT_MAX_SIZE): number {
+  const ceiling = Math.min(COHORT_MAX_SIZE, Math.max(COHORT_MIN_SIZE, max));
   if (!Number.isFinite(raw)) {
-    return COHORT_DEFAULT_SIZE;
+    return Math.min(COHORT_DEFAULT_SIZE, ceiling);
   }
-  return Math.min(COHORT_MAX_SIZE, Math.max(COHORT_MIN_SIZE, Math.round(raw)));
+  return Math.min(ceiling, Math.max(COHORT_MIN_SIZE, Math.round(raw)));
+}
+
+/** Server-advertised cohort cap (from /health), falling back to the global maximum. */
+export function effectiveMaxCohortSize(health: HealthResponse | null): number {
+  const advertised = health?.max_cohort_size;
+  return typeof advertised === "number" && Number.isFinite(advertised)
+    ? Math.min(COHORT_MAX_SIZE, advertised)
+    : COHORT_MAX_SIZE;
 }
 
 export function mergeLintFindings(
@@ -145,6 +154,10 @@ export function appReducer(state: AppState, action: AppAction): AppState {
             : state.mode;
       return {
         ...state,
+        cohort: {
+          ...state.cohort,
+          size: clampCohortSize(state.cohort.size, effectiveMaxCohortSize(action.payload)),
+        },
         health: action.payload,
         healthStatus: "ready",
         mode: nextMode,
@@ -180,7 +193,10 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     case "SET_COHORT_SIZE":
       return {
         ...state,
-        cohort: { ...state.cohort, size: clampCohortSize(action.size) },
+        cohort: {
+          ...state.cohort,
+          size: clampCohortSize(action.size, effectiveMaxCohortSize(state.health)),
+        },
       };
     case "SET_COHORT_SEED":
       return {

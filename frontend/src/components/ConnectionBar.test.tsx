@@ -20,6 +20,7 @@ describe("ConnectionBar", () => {
         engine_version: "11.1.2",
         default_mode: "sandbox",
         live_available: false,
+        max_cohort_size: 25000,
       }),
     );
 
@@ -55,6 +56,7 @@ describe("ConnectionBar", () => {
           engine_version: "11.1.2",
           default_mode: "live",
           live_available: true,
+          max_cohort_size: 25000,
         }),
       )
       .mockResolvedValueOnce(
@@ -143,6 +145,7 @@ describe("ConnectionBar", () => {
           engine_version: "11.1.2",
           default_mode: "sandbox",
           live_available: false,
+          max_cohort_size: 25000,
         }),
       )
       .mockResolvedValueOnce(

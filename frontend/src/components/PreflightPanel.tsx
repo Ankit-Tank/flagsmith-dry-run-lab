@@ -49,16 +49,16 @@ export function PreflightPanel({ findings, hasSynced }: PreflightPanelProps) {
   return (
     <section
       aria-label="Preflight Linter"
-      className="border-b border-border bg-canvas/80"
+      className="animate-fade-up"
     >
-      <div className="mx-auto max-w-7xl px-3 py-2 sm:px-6">
-        <div className="rounded-md border border-border bg-surface">
+      <div className="mx-auto max-w-7xl px-3 py-3 sm:px-6">
+        <div className="glass-card rounded-2xl">
           <button
             type="button"
             aria-expanded={expanded}
             aria-controls="preflight-panel-body"
             onClick={() => setExpanded((prev) => !prev)}
-            className="flex w-full flex-wrap items-center justify-between gap-2 px-3 py-2 text-left text-xs transition hover:bg-panel/70"
+            className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left text-xs transition hover:bg-white/[0.03]"
           >
             <div className="flex flex-wrap items-center gap-2">
               <span aria-hidden="true" className="font-mono text-zinc-400">
@@ -68,7 +68,7 @@ export function PreflightPanel({ findings, hasSynced }: PreflightPanelProps) {
               {!hasSynced ? (
                 <span className="font-mono text-zinc-400">Waiting for sync</span>
               ) : totalCount === 0 ? (
-                <span className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-200">
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-200">
                   <span aria-hidden="true">✓</span>
                   All clear
                 </span>
@@ -86,7 +86,7 @@ export function PreflightPanel({ findings, hasSynced }: PreflightPanelProps) {
                 return (
                   <span
                     key={sev}
-                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] ${
+                    className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 font-mono text-[11px] ${
                       count > 0
                         ? meta.badgeClass
                         : "border-border bg-canvas text-zinc-400"
@@ -102,7 +102,7 @@ export function PreflightPanel({ findings, hasSynced }: PreflightPanelProps) {
           </button>
 
           {expanded ? (
-            <div id="preflight-panel-body" className="border-t border-border px-3 py-2.5 text-xs">
+            <div id="preflight-panel-body" className="border-t border-white/5 px-4 py-4 text-xs">
               {!hasSynced ? (
                 <p className="text-zinc-400">
                   Sync an environment snapshot to inspect static and simulation-aware flag rules.
@@ -126,22 +126,22 @@ export function PreflightPanel({ findings, hasSynced }: PreflightPanelProps) {
                       <div key={sev} className="space-y-1.5">
                         <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-wide text-zinc-300">
                           <span
-                            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 ${meta.badgeClass}`}
+                            className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 ${meta.badgeClass}`}
                           >
                             <span aria-hidden="true">{meta.icon}</span>
                             {meta.label}
                           </span>
                           <span>({items.length})</span>
                         </div>
-                        <ul className="space-y-1.5">
+                        <ul className="grid gap-2 md:grid-cols-2">
                           {items.map((finding, idx) => (
                             <li
                               key={`${finding.code}-${finding.flag ?? "env"}-${idx}`}
-                              className={`rounded border bg-panel/60 px-2.5 py-2 ${meta.borderClass}`}
+                              className={`rounded-2xl border border-l-4 bg-white/[0.03] px-3.5 py-3 transition hover:bg-white/[0.06] ${meta.borderClass}`}
                             >
                               <div className="flex flex-wrap items-center gap-2">
                                 <span
-                                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${meta.badgeClass}`}
+                                  className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${meta.badgeClass}`}
                                 >
                                   <span aria-hidden="true">{meta.icon}</span>
                                   {meta.label}

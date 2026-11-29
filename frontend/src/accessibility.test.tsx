@@ -1,25 +1,8 @@
-import type { ReactNode } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import sandboxFixture from "./test/fixtures/sandbox_simulate.json";
-
-vi.mock("./components/PlotlyChart", () => ({
-  PlotlyChart: ({
-    ariaLabel,
-    textAlternative,
-  }: {
-    ariaLabel: string;
-    textAlternative: ReactNode;
-  }) => (
-    <div role="region" aria-label={ariaLabel} data-testid="mock-plotly-chart">
-      <div className="sr-only" data-testid="plotly-text-alternative">
-        {textAlternative}
-      </div>
-    </div>
-  ),
-}));
 
 import { App } from "./App";
 
@@ -79,6 +62,7 @@ describe("WCAG AA & axe-core accessibility checks", () => {
           engine_version: "11.1.2",
           default_mode: "sandbox",
           live_available: false,
+          max_cohort_size: 25000,
         }),
       )
       .mockResolvedValueOnce(jsonResponse(sandboxFixture.sync))

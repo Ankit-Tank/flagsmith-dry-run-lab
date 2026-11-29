@@ -532,7 +532,7 @@ def main() -> int:
         seed(
             flagsmith_url=os.environ.get("FLAGSMITH_URL", "http://flagsmith:8000"),
             email=os.environ.get("SEED_ADMIN_EMAIL", "admin@dryrun.local"),
-            password=os.environ.get("SEED_ADMIN_PASSWORD", "LocalPlaygroundOnly123!"),
+            password=os.environ.get("SEED_ADMIN_PASSWORD", "flagsmith-local-dev-pass"),
             org_name=os.environ.get("SEED_ORG_NAME", "Dry-Run Lab Org"),
             project_name=os.environ.get("SEED_PROJECT_NAME", "Dry-Run Lab"),
             env_name=os.environ.get("SEED_ENV_NAME", "Production"),

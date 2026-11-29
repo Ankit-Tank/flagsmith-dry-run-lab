@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
@@ -13,6 +14,7 @@ from typing import Any, Literal
 import httpx
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.concurrency import run_in_threadpool
 
 from app.analytics import build_overlap_matrix, build_sankey, compute_diff, group_rows_by_flag
 from app.cohort import generate_cohort
@@ -48,6 +50,7 @@ from app.security import (
     RequestObservabilityMiddleware,
     SecretRedactingFilter,
     SecurityHeadersMiddleware,
+    resolve_client_ip,
 )
 from app.snapshots import SnapshotCache, build_snapshot_from_document
 
@@ -88,13 +91,9 @@ def _load_sandbox_document(fixture_path: Path = SANDBOX_FIXTURE_PATH) -> dict[st
     return data
 
 
-def _extract_client_ip(request: Request) -> str:
-    forwarded_for = request.headers.get("x-forwarded-for")
-    if forwarded_for:
-        return forwarded_for.split(",")[0].strip()
-    if request.client and request.client.host:
-        return request.client.host
-    return "unknown"
+def _extract_client_ip(request: Request, trusted_proxy_hops: int = 0) -> str:
+    peer = request.client.host if request.client else None
+    return resolve_client_ip(request.headers.get("x-forwarded-for"), peer, trusted_proxy_hops)
 
 
 def _replace_redactor(target: logging.Filterer, redactor: SecretRedactingFilter) -> None:
@@ -171,6 +170,12 @@ def create_app(
     app.state.http_client = http_client
     app.state.rate_limiter = limiter
     app.state.live_throttle = throttle
+    sim_slots = asyncio.Semaphore(cfg.MAX_CONCURRENT_SIMULATIONS)
+
+    async def _run_heavy(func: Any, *args: Any) -> Any:
+        """Run CPU-bound work off the event loop with bounded concurrency."""
+        async with sim_slots:
+            return await run_in_threadpool(func, *args)
 
     app.add_middleware(
         BodySizeLimitMiddleware,
@@ -186,11 +191,11 @@ def create_app(
         expose_headers=["X-Request-ID"],
     )
     app.add_middleware(SecurityHeadersMiddleware)
-    app.add_middleware(RequestObservabilityMiddleware)
+    app.add_middleware(RequestObservabilityMiddleware, trusted_proxy_hops=cfg.TRUSTED_PROXY_HOPS)
     register_exception_handlers(app)
 
     def _enforce_rate_limit(request: Request) -> None:
-        limiter.check(_extract_client_ip(request))
+        limiter.check(_extract_client_ip(request, cfg.TRUSTED_PROXY_HOPS))
 
     @app.get("/health", response_model=HealthResponse, dependencies=[Depends(_enforce_rate_limit)])
     async def health() -> HealthResponse:
@@ -200,6 +205,7 @@ def create_app(
             engine_version=_get_engine_version(),
             default_mode=cfg.DEFAULT_MODE,
             live_available=cfg.live_available,
+            max_cohort_size=cfg.MAX_COHORT_SIZE,
         )
 
     @app.post("/sync", response_model=SyncResponse, dependencies=[Depends(_enforce_rate_limit)])
@@ -250,7 +256,14 @@ def create_app(
             return cached
 
         fresh: EnvironmentSnapshot
+        recent_live: EnvironmentSnapshot | None = None
         if cfg.DEFAULT_MODE == "live" and cfg.live_available:
+            recent_id = throttle.get_recent_snapshot_id()
+            if recent_id is not None:
+                recent_live = cache.get(recent_id)
+        if recent_live is not None:
+            fresh = recent_live
+        elif cfg.DEFAULT_MODE == "live" and cfg.live_available:
             try:
                 doc = await fetch_environment_document(cfg, client=app.state.http_client)
                 fresh = build_snapshot_from_document(doc, source="live")
@@ -265,7 +278,8 @@ def create_app(
             fresh = build_snapshot_from_document(doc, source="sandbox")
             fresh.lint = lint_environment(fresh)
 
-        cache.put(fresh)
+        if recent_live is None:
+            cache.put(fresh)
         raise AppError(
             status_code=409,
             code="snapshot_expired",
@@ -274,9 +288,20 @@ def create_app(
             details={"fresh_snapshot_id": fresh.snapshot_id, "source": fresh.source},
         )
 
+    def _cohort_too_large(size: int) -> AppError:
+        return AppError(
+            status_code=422,
+            code="cohort_too_large",
+            message=f"Cohort size {size} exceeds this server's limit of {cfg.MAX_COHORT_SIZE}.",
+            hint=f"Use a cohort of at most {cfg.MAX_COHORT_SIZE} users.",
+            details={"max_cohort_size": cfg.MAX_COHORT_SIZE},
+        )
+
     def _resolve_cohort_users(
         cohort_spec: CohortSpec,
     ) -> tuple[list[SimUser], Literal["synthetic", "csv"]]:
+        if cohort_spec.size > cfg.MAX_COHORT_SIZE:
+            raise _cohort_too_large(cohort_spec.size)
         if cohort_spec.cohort_id:
             parsed = uploaded_cohorts.get(cohort_spec.cohort_id)
             if parsed is None:
@@ -289,6 +314,8 @@ def create_app(
                     ),
                     hint="Re-upload the CSV file or reset to a synthetic population.",
                 )
+            if len(parsed.users) > cfg.MAX_COHORT_SIZE:
+                raise _cohort_too_large(len(parsed.users))
             return parsed.users, "csv"
         return generate_cohort(cohort_spec), "synthetic"
 
@@ -299,7 +326,9 @@ def create_app(
     )
     async def upload_csv_cohort(request: Request) -> CsvCohortUploadResponse:
         raw_bytes = await request.body()
-        parsed = parse_csv_cohort(raw_bytes)
+        parsed = await _run_heavy(parse_csv_cohort, raw_bytes)
+        if len(parsed.users) > cfg.MAX_COHORT_SIZE:
+            raise _cohort_too_large(len(parsed.users))
         uploaded_cohorts.put(parsed)
         return parsed.response
 
@@ -341,6 +370,10 @@ def create_app(
     )
     async def simulate(payload: SimulateRequest) -> SimulateResponse:
         snapshot = await _resolve_snapshot_or_409(payload.snapshot_id)
+        result: SimulateResponse = await _run_heavy(_simulate_sync, snapshot, payload)
+        return result
+
+    def _simulate_sync(snapshot: EnvironmentSnapshot, payload: SimulateRequest) -> SimulateResponse:
         users, cohort_source = _resolve_cohort_users(payload.cohort)
 
         start = time.perf_counter()
@@ -384,7 +417,7 @@ def create_app(
     )
     async def diff_draft(payload: DiffRequest) -> DiffResult:
         snapshot = await _resolve_snapshot_or_409(payload.snapshot_id)
-        diff_result, _, _ = _run_diff(snapshot, payload)
+        diff_result, _, _ = await _run_heavy(_run_diff, snapshot, payload)
         return diff_result
 
     @app.post(
@@ -394,7 +427,7 @@ def create_app(
     )
     async def export_markdown(payload: DiffRequest) -> ExportMdResponse:
         snapshot = await _resolve_snapshot_or_409(payload.snapshot_id)
-        diff_result, draft_lint, user_count = _run_diff(snapshot, payload)
+        diff_result, draft_lint, user_count = await _run_heavy(_run_diff, snapshot, payload)
         markdown = render_diff_markdown(
             snapshot,
             payload.cohort,

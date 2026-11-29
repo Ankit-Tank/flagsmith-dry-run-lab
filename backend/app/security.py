@@ -8,7 +8,7 @@ import re
 import threading
 import time
 import uuid
-from collections import defaultdict, deque
+from collections import deque
 from collections.abc import Callable
 from contextvars import ContextVar
 from datetime import UTC, datetime
@@ -104,8 +104,28 @@ class JsonLogFormatter(logging.Formatter):
         return json.dumps(payload, separators=(",", ":"), default=str)
 
 
+def resolve_client_ip(
+    forwarded_for: str | None,
+    peer: str | None,
+    trusted_proxy_hops: int = 0,
+) -> str:
+    """Return the client identity used for rate limiting and logs.
+
+    X-Forwarded-For is client-controllable, so it is only consulted when the operator
+    declares N trusted proxy hops. The entry N positions from the right is the address
+    appended by the outermost trusted proxy; anything further left is attacker-supplied.
+    """
+    if trusted_proxy_hops > 0 and forwarded_for:
+        parts = [p.strip() for p in forwarded_for.split(",") if p.strip()]
+        if len(parts) >= trusted_proxy_hops:
+            return parts[-trusted_proxy_hops][:64]
+    return (peer or "unknown")[:64]
+
+
 class InMemoryRateLimiter:
-    """Thread-safe per-IP sliding-window rate limiter."""
+    """Thread-safe per-IP sliding-window rate limiter with bounded memory."""
+
+    _MAX_TRACKED_KEYS = 10_000
 
     def __init__(
         self,
@@ -117,14 +137,21 @@ class InMemoryRateLimiter:
         self._max_per_minute = max_per_minute
         self._clock = clock or time.monotonic
         self._lock = threading.Lock()
-        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._hits: dict[str, deque[float]] = {}
+
+    def _prune(self, cutoff: float) -> None:
+        stale = [k for k, w in self._hits.items() if not w or w[-1] <= cutoff]
+        for key in stale:
+            del self._hits[key]
 
     def check(self, client_ip: str) -> None:
         """Record a request for client_ip or raise AppError(429) if over quota."""
         now = self._clock()
         cutoff = now - 60.0
         with self._lock:
-            window = self._hits[client_ip]
+            if len(self._hits) >= self._MAX_TRACKED_KEYS and client_ip not in self._hits:
+                self._prune(cutoff)
+            window = self._hits.setdefault(client_ip, deque())
             while window and window[0] <= cutoff:
                 window.popleft()
             if len(window) >= self._max_per_minute:
@@ -278,9 +305,15 @@ class SecurityHeadersMiddleware:
 class RequestObservabilityMiddleware:
     """ASGI middleware adding X-Request-ID propagation and structured request timing logs."""
 
-    def __init__(self, app: ASGIApp, logger_name: str = "app.access") -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        logger_name: str = "app.access",
+        trusted_proxy_hops: int = 0,
+    ) -> None:
         self.app = app
         self._logger = logging.getLogger(logger_name)
+        self._trusted_hops = trusted_proxy_hops
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -292,12 +325,13 @@ class RequestObservabilityMiddleware:
         decoded_req_id = raw_req_id.decode("latin-1") if raw_req_id is not None else None
         request_id = normalize_request_id(decoded_req_id)
 
-        client_ip = "unknown"
         forwarded_for = raw_headers.get(b"x-forwarded-for")
-        if forwarded_for:
-            client_ip = forwarded_for.decode("latin-1").split(",")[0].strip() or "unknown"
-        elif scope.get("client"):
-            client_ip = str(scope["client"][0])
+        peer = str(scope["client"][0]) if scope.get("client") else None
+        client_ip = resolve_client_ip(
+            forwarded_for.decode("latin-1") if forwarded_for else None,
+            peer,
+            self._trusted_hops,
+        )
 
         method = str(scope.get("method") or "GET")
         path = str(scope.get("path") or "/")

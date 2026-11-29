@@ -65,7 +65,7 @@ services:
     environment:
       <<: *flagsmith-env
     ports:
-      - "${FLAGSMITH_HOST_PORT:-8000}:8000"
+      - "127.0.0.1:${FLAGSMITH_HOST_PORT:-8000}:8000"
     healthcheck:
       test:
         [
@@ -131,7 +131,7 @@ services:
     volumes:
       - seed_secrets:/shared:ro
     ports:
-      - "${API_HOST_PORT:-8005}:8005"
+      - "127.0.0.1:${API_HOST_PORT:-8005}:8005"
     depends_on:
       seed:
         condition: service_completed_successfully
@@ -157,7 +157,7 @@ services:
     environment:
       API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8005}
     ports:
-      - "${UI_HOST_PORT:-3000}:3000"
+      - "127.0.0.1:${UI_HOST_PORT:-3000}:3000"
     depends_on:
       simulator-api:
         condition: service_healthy

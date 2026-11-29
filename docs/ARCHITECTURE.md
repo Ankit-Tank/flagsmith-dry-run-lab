@@ -81,9 +81,9 @@ Route Handler + InMemoryRateLimiter (60 req/min/IP -> 429 rate_limit_exceeded)
   - Auto-syncs and auto-simulates when `mode === "sandbox"` on startup; in `live` mode, waits for explicit user action on **Sync from Flagsmith** and **Run simulation**.
 - **Lazy-Loaded Views & Bundle Splitting (`vite.config.ts`):**
   - `PopulationFlowTab`, `OverlapExposureTab`, and `WhatIfLabTab` are loaded with `React.lazy` + `Suspense`.
-  - `plotly.js-dist-min` + `react-plotly.js` are split into a dedicated `plotly-vendor` chunk excluded from `index.html` modulepreload links so initial load stays lightweight (`~54 kB` gzipped entry chunk).
+  - Visuals are custom SVG/HTML components (no chart library); tabs are lazy-loaded chunks and the entry chunk is `~58 kB` gzipped.
 - **Security Headers & CSP:**
-  - `frontend/nginx/default.conf.template`, `vercel.json`, and `netlify.toml` enforce `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and a Content-Security-Policy (`script-src 'self' 'unsafe-eval'` and `style-src 'self' 'unsafe-inline'` required by `plotly.js-dist-min`).
+  - `frontend/nginx/default.conf.template`, `vercel.json`, and `netlify.toml` enforce `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and a Content-Security-Policy (`script-src 'self'` with no `unsafe-eval`; `style-src 'self' 'unsafe-inline'` for React inline styles).
 
 ---
 

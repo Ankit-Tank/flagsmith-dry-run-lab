@@ -16,7 +16,7 @@ description: "Enforce Python, TypeScript, and commit message conventions for Fla
 - Enable TypeScript **`strict`** mode; **never** use `any` (use `unknown` and narrow, or generated types).
 - Use **functional React components** with explicit prop types and hooks.
 - Generate API contract types from FastAPI OpenAPI schema into `frontend/src/api/types.gen.ts` rather than hand-writing duplicate contracts.
-- Lazy-load heavy chart dependencies (`plotly.js-dist-min` / `react-plotly.js`).
+- Keep visualizations as dependency-free SVG/HTML components; lazy-load tabs.
 
 ## Git & Workflow Hygiene
 - Use commit messages formatted as `"phase N: <concise summary>"` (e.g., `"phase 0: add foundation layout, rules, and ci"`).

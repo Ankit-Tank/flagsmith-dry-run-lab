@@ -51,7 +51,7 @@ Hackathon: Toggle Wars (WeMakeDevs x Flagsmith). **Track 3 only: Build on Open S
 │  flagsmith (8000) + postgres        simulator-api (8005)         simulator-ui  │
 │  self-hosted Flagsmith OSS   ◄──── GET /api/v1/environment-     (3000)         │
 │  seeded with 3 overlapping         document/  (server key)      React + Vite   │
-│  multivariate experiments          │                              + Plotly      │
+│  multivariate experiments          │                              + SVG visuals │
 │                                    ▼                                  │         │
 │                         ┌─────────────────────┐   REST/JSON           │         │
 │                         │ FastAPI             │◄──────────────────────┘         │
@@ -80,7 +80,7 @@ Hosted: Vercel/Netlify (UI)  →  Render (simulator-api, Docker)  →  [optional
 | Rate limiting | `slowapi` (or small in-memory limiter) | Protects the public endpoint |
 | Backend quality | ruff, pytest, pytest-cov, mypy (lenient) | |
 | Frontend | React 18, Vite, TypeScript, Tailwind CSS | |
-| Charts | Plotly.js via `react-plotly.js` (`plotly.js-dist-min`, lazy-loaded) | Sankey, heatmap, grouped bars in one library |
+| Charts | Custom SVG/HTML components (`FlowDiagram`, `OverlapHeatmap`, `ImpactVisuals`) | Sankey, overlap map, gauge and bars with no chart dependency (see DECISIONS #19) |
 | Types | `openapi-typescript` generated from FastAPI schema | |
 | Frontend tests | Vitest + React Testing Library; optional Playwright smoke test | |
 | Packaging | Docker, Docker Compose | Primary Track 3 deliverable |
@@ -204,7 +204,7 @@ Cache miss: respond `409 {error.code:"snapshot_expired"}` plus a fresh `snapshot
 - Extracting variant identity and the deciding segment from the evaluation result.
 - Segment operators the engine supports (equality, `IN`, regex, semver, modulo, percentage-split conditions); traits need correct types (semver strings, numbers).
 - Identity overrides present in the environment document.
-- Plotly bundle size (lazy-load chart components) and Sankey readability with many nodes.
+- Sankey readability with many nodes (custom SVG layout).
 - Render free-tier cold start (30–60 s): wake banner, `/health` polling.
 - Windows + Docker Desktop: line endings in shell scripts, port conflicts (8000, 8005, 3000), memory.
 

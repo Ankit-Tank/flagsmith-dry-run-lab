@@ -130,7 +130,7 @@ Log every deviation from `docs/SPEC.md`, file move/rename, API contract adjustme
   1. Cache the compiled `SDKEvaluationContext`, variation lookup, and control map once per `EnvironmentSnapshot` via `_compiled_eval` (`PrivateAttr`), construct per-user trait dicts and `EvalRow.model_construct(...)` without per-user Pydantic validation overhead, and partition `compute_diff` row comparisons by flag.
   2. Keep `vitest@3.2.7` in `frontend` `devDependencies` (never bundled into `frontend/dist` or the Nginx container) rather than forcing a breaking major upgrade to `vitest@5.1.2`; production dependencies (`npm audit --omit=dev` and `pip-audit` on `backend/requirements.txt` + `scripts/requirements.txt`) have **0 known vulnerabilities**.
   3. Scope `.gitleaks.toml` allowlists strictly to the two documented placeholder lines in `.env.example` and local `.venv` / `node_modules` paths for `--no-git` directory scans.
-- **Reason:** Cuts 25k `/simulate` evaluation median to `1593.76 ms` (`p95=1698.68 ms`) and `/diff` evaluation median to `3192.51 ms` (`p95=3211.75 ms`) with **0/800 mismatches** (`200/200` users matched across all 4 flags) against both `Flagsmith(offline_mode=True)` and local Flagsmith OSS `POST /api/v1/identities/`, while preserving zero runtime vulnerabilities and strict secret scanning.
+- **Reason:** Cuts 25k `/simulate` evaluation median to `1530.28 ms` (`p95=1755.78 ms`) and `/diff` evaluation median to `3390.83 ms` (`p95=3391.51 ms`) with **0/800 mismatches** (`200/200` users matched across all 4 flags) against both `Flagsmith(offline_mode=True)` and local Flagsmith OSS `POST /api/v1/identities/`, while preserving zero runtime vulnerabilities and strict secret scanning.
 - **Impact:** `backend/app/schemas.py`, `backend/app/engine.py`, `backend/app/analytics.py`, `scripts/benchmark.py`, `scripts/parity_check.py`, `docs/BENCHMARKS.md`, and `.gitleaks.toml`.
 
 ### 2026-11-28 — 15. Optional CSV Cohort Upload API Extension (Task 9)
@@ -162,3 +162,31 @@ Log every deviation from `docs/SPEC.md`, file move/rename, API contract adjustme
   3. Document additional operational & verification artifacts: `netlify.toml`, `.github/workflows/keepalive.yml`, `scripts/verify_deployment.py`, `scripts/clean_clone_test.sh`, `scripts/clean_clone_test.ps1`, `docs/ARCHITECTURE.md`, `docs/DEMO_SCRIPT.md`, and `docs/SUBMISSION.md`.
 - **Reason:** Keeps documentation strictly faithful to the code and files actually built and verified without inventing unused scripts or modifying `docs/SPEC.md` retroactively.
 - **Impact:** `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, and `README.md`.
+
+
+---
+
+## Pre-Submission Review Decisions
+
+### 2026-11-28 — 18. Hardening Pass From Full Project Review
+- **Decision:**
+  1. `/simulate`, `/diff`, `/export-md` and CSV parsing run in a threadpool behind an `asyncio.Semaphore` (`MAX_CONCURRENT_SIMULATIONS`, default 2) so a 25k diff no longer freezes `/health` or other requests (measured: `/health` ~0.1–0.27 s during a 25k `/diff`, previously blocked ~5.5 s).
+  2. `X-Forwarded-For` is ignored unless `TRUSTED_PROXY_HOPS` > 0 (then the Nth entry from the right is used). Previously a client could send a fresh header per request and bypass the per-IP limit (300/300 requests succeeded at limit 5). The limiter now also prunes stale keys and caps tracked keys at 10,000.
+  3. `MAX_COHORT_SIZE` is now enforced (`422 cohort_too_large`) for synthetic and CSV cohorts and advertised as `max_cohort_size` on `/health` (additive v1 contract change); the UI clamps its slider/presets to it. `render.yaml` sets `10000`, `MAX_CONCURRENT_SIMULATIONS=1`, `TRUSTED_PROXY_HOPS=1` for 512 MB free tiers.
+  4. On a snapshot cache miss in live mode, `LiveSyncThrottle` is consulted before refetching Flagsmith.
+  5. CSV traits with conflicting types (e.g. numeric `country`, negative `account_age_days`) return `422` (`csv_invalid_trait_value`, with row number) instead of `500`; well-known string traits are coerced to strings.
+  6. `DEVIATION_EXPLAINED_BY_OVERRIDE` / linter `SPLIT_DEVIATION_HIGH (info)` are only emitted when users outside every override match the configured split within 2 pp; otherwise `DEVIATION_SAMPLE_NOISE` / `warn`.
+  7. Segment Breakdown (UI + PR export) states that a user counts in every segment they match; the golden export file was regenerated.
+  8. Frontend ignores stale `/simulate` responses (sequence guard). Compose publishes ports on `127.0.0.1` only; `seed_demo.py` default password matches Compose; CI installs dev extras strictly and builds both Docker images.
+- **Reason:** Issues found by measurement during the pre-submission review; none change evaluation results (`0/800` parity unaffected).
+- **Impact:** `backend/app/{main,config,security,csv_cohort,analytics,linter,schemas,export_md}.py`, `backend/tests/*`, `frontend/src/state/*`, `frontend/src/components/{ConnectionBar,WhatIfLab}.tsx`, `frontend/openapi.json`, `frontend/src/api/types.gen.ts`, `docker-compose.yml`, `render.yaml`, `.github/workflows/ci.yml`, `scripts/seed_demo.py`, `.env.example`, `README.md`.
+
+
+### 2026-11-29 — 19. Frontend Visual Redesign (Presentation Layer Only)
+- **Decision:**
+  1. New design system: palette `#BAF91A` / `#E2FF99` / `#876DFF` on `#101312`, glass cards, floating bottom tab dock, bento "control deck", Hanken Grotesk 400/500 bundled via `@fontsource` (Neue Montreal is commercial; it stays first in the font stack if licensed).
+  2. Plotly (`plotly.js-dist-min`, `react-plotly.js`) removed and replaced by custom SVG/HTML visuals: `FlowDiagram` (card-node Sankey with animated flow particles), constellation overlap map plus matrix pills, `BlastGauge` and `MigrationBars`. Test ids (`flow-node`, `flow-link`, `overlap-node-*`, `overlap-link-*`, `heatmap-cell-*`) and accessible names are kept or documented; text alternatives remain.
+  3. Because Plotly was the only reason for `'unsafe-eval'`, it is dropped from the CSP in `nginx/default.conf.template`, `vercel.json` and `netlify.toml` (verified: built app runs under that CSP with no console errors).
+  4. Animations respect `prefers-reduced-motion`.
+- **Reason:** Requested total visual transformation. Backend, API contract, calculations, state management and Flagsmith integration are untouched.
+- **Impact:** `frontend/src/**` (components, `index.css`, `tailwind.config.ts`, tests), `frontend/package.json`, CSP configs, docs. Supersedes the Plotly CSP part of #13. Main JS is `184 kB` (`58 kB` gzip) versus a 4.8 MB Plotly chunk before.

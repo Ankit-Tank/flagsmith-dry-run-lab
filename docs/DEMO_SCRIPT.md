@@ -9,7 +9,7 @@
 
 - [ ] **Hide all secrets:** Close `.env`, terminal tabs containing keys, and browser DevTools Storage/Network tabs unless explicitly inspected with Sandbox mode. Never show `FLAGSMITH_SERVER_KEY` or `/shared/flagsmith_server_key`.
 - [ ] **Clean desktop & notifications:** Turn on Do Not Disturb / Focus Assist, hide personal browser bookmarks bar, close unrelated apps/tabs.
-- [ ] **Resolution & legibility:** Record at **1920×1080 (1080p)** with browser zoom at `100%` (or `110%` for crisp Plotly labels).
+- [ ] **Resolution & legibility:** Record at **1920×1080 (1080p)** with browser zoom at `100%` (or `110%` for crisp chart labels).
 - [ ] **Audio check:** Record a 5-second voice test; confirm clear mic audio, minimal background noise, and steady pacing.
 - [ ] **Light & dark theme check:**
   - Open **Flagsmith OSS** (`http://localhost:8000`) and verify the feature list (`checkout_flow`, `pricing_layout`, `onboarding_tour`, `dark_mode_v2`) is readable in light/standard theme.

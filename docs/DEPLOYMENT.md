@@ -7,7 +7,7 @@
 ## Architecture Overview
 
 ```
-Vercel / Netlify (React + Vite + Plotly static bundle)
+Vercel / Netlify (React + Vite static bundle)
   │  VITE_API_BASE_URL=https://<your-render-service>.onrender.com
   ▼
 Render Web Service (Docker: backend/Dockerfile, DEFAULT_MODE=sandbox)

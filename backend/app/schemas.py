@@ -148,6 +148,7 @@ class HealthResponse(BaseModel):
     engine_version: str
     default_mode: SourceMode
     live_available: bool
+    max_cohort_size: int = Field(default=25000, ge=100, le=25000)
 
 
 class SyncRequest(BaseModel):

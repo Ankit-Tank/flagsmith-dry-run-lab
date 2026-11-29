@@ -13,6 +13,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from pydantic import ValidationError
+
 from app.errors import AppError
 from app.schemas import CsvCohortPreviewRow, CsvCohortUploadResponse, SimUser, SimUserTraits
 
@@ -102,6 +104,35 @@ class ParsedCsvCohort:
     cohort_id: str
     users: list[SimUser]
     response: CsvCohortUploadResponse
+
+
+_STRING_TRAITS = ("country", "plan", "device", "app_version")
+
+
+def _build_traits(parsed: dict[str, Any], row_number: int) -> SimUserTraits:
+    """Coerce well-known traits to their schema types; reject bad values with a 422."""
+    traits = dict(parsed)
+    for key in _STRING_TRAITS:
+        value = traits.get(key)
+        if value is not None and not isinstance(value, str):
+            traits[key] = str(value).lower() if isinstance(value, bool) else str(value)
+    age = traits.get("account_age_days")
+    if age is not None and (isinstance(age, bool) or not isinstance(age, int) or age < 0):
+        raise AppError(
+            status_code=422,
+            code="csv_invalid_trait_value",
+            message=(f"Row {row_number}: 'account_age_days' must be a non-negative whole number."),
+            hint="Use integers such as 0, 30 or 365 in the account_age_days column.",
+        )
+    try:
+        return SimUserTraits.model_validate(traits)
+    except ValidationError as exc:
+        raise AppError(
+            status_code=422,
+            code="csv_invalid_trait_value",
+            message=f"Row {row_number}: a trait value is invalid for its column type.",
+            hint="Check the trait columns on the reported row.",
+        ) from exc
 
 
 def parse_csv_cohort(raw_bytes: bytes) -> ParsedCsvCohort:
@@ -279,7 +310,7 @@ def parse_csv_cohort(raw_bytes: bytes) -> ParsedCsvCohort:
             users.append(
                 SimUser(
                     identifier=identifier,
-                    traits=SimUserTraits.model_validate(parsed_traits),
+                    traits=_build_traits(parsed_traits, row_number),
                 )
             )
             if len(preview_rows) < _PREVIEW_ROW_LIMIT:

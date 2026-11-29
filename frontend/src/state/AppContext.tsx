@@ -46,6 +46,7 @@ export function AppProvider({
   const mountedRef = useRef(true);
   const didAutoSyncRef = useRef(false);
   const wakeRetryCountRef = useRef(0);
+  const simulateSeqRef = useRef(0);
   const cohortRef = useRef(state.cohort);
   cohortRef.current = state.cohort;
   const baseUrl = clientConfig?.baseUrl;
@@ -172,6 +173,8 @@ export function AppProvider({
       modeForResync: SourceMode,
       cohortOverride?: typeof cohortRef.current,
     ) => {
+      simulateSeqRef.current += 1;
+      const seq = simulateSeqRef.current;
       dispatch({ type: "SIMULATE_START" });
       try {
         const res = await api.simulate(
@@ -188,11 +191,11 @@ export function AppProvider({
             },
           },
         );
-        if (mountedRef.current) {
+        if (mountedRef.current && seq === simulateSeqRef.current) {
           dispatch({ type: "SIMULATE_SUCCESS", payload: res });
         }
       } catch (err: unknown) {
-        if (mountedRef.current) {
+        if (mountedRef.current && seq === simulateSeqRef.current) {
           const apiErr =
             err instanceof ApiError
               ? err

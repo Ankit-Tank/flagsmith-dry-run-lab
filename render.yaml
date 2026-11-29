@@ -13,7 +13,11 @@ services:
       - key: DEFAULT_MODE
         value: sandbox
       - key: MAX_COHORT_SIZE
-        value: "25000"
+        value: "10000"
+      - key: MAX_CONCURRENT_SIMULATIONS
+        value: "1"
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
       - key: RATE_LIMIT_PER_MINUTE
         value: "60"
       - key: SNAPSHOT_TTL_SECONDS

@@ -1,23 +1,8 @@
-import type { ReactNode } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DiffResult, SyncResponse } from "../api/client";
 import sandboxFixture from "../test/fixtures/sandbox_simulate.json";
-
-vi.mock("./PlotlyChart", () => ({
-  PlotlyChart: ({
-    ariaLabel,
-    textAlternative,
-  }: {
-    ariaLabel: string;
-    textAlternative: ReactNode;
-  }) => (
-    <div data-testid="mock-plotly-chart" aria-label={ariaLabel}>
-      <div data-testid="plotly-text-alternative">{textAlternative}</div>
-    </div>
-  ),
-}));
 
 import { AppProvider } from "../state/AppContext";
 import WhatIfLabTab from "./tabs/WhatIfLabTab";
@@ -87,6 +72,7 @@ function makeSandboxFetchMock(extraResponses: Array<Response | (() => Promise<Re
       engine_version: "11.1.2",
       default_mode: "sandbox",
       live_available: false,
+      max_cohort_size: 25000,
     }),
     jsonResponse(sandboxSync),
     jsonResponse(sandboxFixture.simulate),
@@ -199,6 +185,7 @@ describe("WhatIfLab", () => {
           engine_version: "11.1.2",
           default_mode: "sandbox",
           live_available: false,
+          max_cohort_size: 25000,
         }),
       )
       .mockResolvedValueOnce(jsonResponse(customSync))

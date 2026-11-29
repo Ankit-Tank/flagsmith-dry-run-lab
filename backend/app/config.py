@@ -46,6 +46,12 @@ class Settings(BaseSettings):
     RATE_LIMIT_PER_MINUTE: int = Field(default=60, ge=1)
     MAX_REQUEST_BODY_BYTES: int = Field(default=1_048_576, ge=1024)
     LIVE_SYNC_MIN_INTERVAL_SECONDS: int = Field(default=5, ge=0)
+    # Number of trusted reverse-proxy hops in front of the API. 0 (default) means
+    # X-Forwarded-For is ignored and the socket peer address is used, so a client can
+    # never choose its own rate-limit identity. Set to 1 behind a single trusted proxy.
+    TRUSTED_PROXY_HOPS: int = Field(default=0, ge=0, le=5)
+    # Upper bound on simultaneously running CPU-heavy simulations (bounds memory).
+    MAX_CONCURRENT_SIMULATIONS: int = Field(default=2, ge=1, le=16)
 
     @field_validator("ALLOWED_ORIGINS", mode="before")
     @classmethod

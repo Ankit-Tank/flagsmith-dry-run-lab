@@ -130,7 +130,7 @@ export function UserDrawer({
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
                   isAboveThreshold
                     ? "border-amber-500/40 bg-amber-500/15 text-amber-200"
                     : "border-indigo-500/40 bg-indigo-500/15 text-indigo-200"
@@ -169,7 +169,7 @@ export function UserDrawer({
             type="button"
             onClick={restoreFocusAndClose}
             aria-label="Close sample users drawer"
-            className="shrink-0 rounded border border-border bg-panel px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:border-zinc-500 hover:text-white"
+            className="shrink-0 rounded-full border border-border bg-panel px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:border-zinc-500 hover:text-white"
           >
             Close
           </button>
@@ -223,7 +223,7 @@ export function UserDrawer({
                           {truncateLabel(flagA, 26)}
                         </span>
                         <span
-                          className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] ${styleA.badgeClass}`}
+                          className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 font-mono text-[11px] ${styleA.badgeClass}`}
                         >
                           <span
                             aria-hidden="true"
@@ -242,7 +242,7 @@ export function UserDrawer({
                             {truncateLabel(flagB, 26)}
                           </span>
                           <span
-                            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] ${styleB.badgeClass}`}
+                            className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 font-mono text-[11px] ${styleB.badgeClass}`}
                           >
                             <span
                               aria-hidden="true"

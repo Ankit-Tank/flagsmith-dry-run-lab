@@ -71,7 +71,7 @@ docker compose up --build
 
 | Service | URL | Notes |
 |---|---|---|
-| **Dry-Run Lab UI** | http://localhost:3000 | React + Vite + Plotly UI served by Nginx |
+| **Dry-Run Lab UI** | http://localhost:3000 | React + Vite + custom SVG UI served by Nginx |
 | **Simulator API** | http://localhost:8005/docs | FastAPI interactive OpenAPI docs & `/health` |
 | **Flagsmith OSS** | http://localhost:8000 | Local Flagsmith dashboard (seeded admin from `.env`: `admin@dryrun.local` / `flagsmith-local-dev-pass`) |
 
@@ -151,7 +151,7 @@ Why not allow arbitrary URLs in the hosted UI? Accepting a client-supplied Flags
 │  flagsmith (8000) + postgres        simulator-api (8005)         simulator-ui  │
 │  self-hosted Flagsmith OSS   ◄──── GET /api/v1/environment-     (3000)         │
 │  seeded with 3 overlapping         document/  (server key)      React + Vite   │
-│  multivariate experiments          │                              + Plotly      │
+│  multivariate experiments          │                              + SVG visuals │
 │                                    ▼                                  │         │
 │                         ┌─────────────────────┐   REST/JSON           │         │
 │                         │ FastAPI             │◄──────────────────────┘         │
@@ -199,6 +199,8 @@ Every environment variable defined across [`backend/app/config.py`](backend/app/
 | `FLAGSMITH_ALLOWED_INSECURE_HOSTS` | `[]` (Compose: `flagsmith`) | Backend | Explicit internal hosts allowed over `http://` alongside `localhost`/`127.0.0.1`/`::1` |
 | `ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Backend | Explicit comma-separated CORS origins (wildcard `*` rejected) |
 | `MAX_COHORT_SIZE` | `25000` | Backend | Maximum synthetic/CSV users per simulation (`100–25000`) |
+| `MAX_CONCURRENT_SIMULATIONS` | `2` | Backend | Max simultaneous CPU-heavy simulations (bounds memory; `1` on 512 MB hosts) |
+| `TRUSTED_PROXY_HOPS` | `0` | Backend | Trusted reverse-proxy hops; `0` ignores `X-Forwarded-For` (rate limit keyed on socket peer), `1` behind Render/Fly |
 | `SNAPSHOT_TTL_SECONDS` | `900` | Backend | In-memory LRU cache TTL for snapshots and uploaded CSV cohorts |
 | `RATE_LIMIT_PER_MINUTE` | `60` | Backend | Per-IP sliding-window request limit |
 | `MAX_REQUEST_BODY_BYTES` | `1048576` | Backend | Max JSON request body size (1 MB; `/cohort/csv` allows 2 MB) |

@@ -160,32 +160,45 @@ def _build_flag_sankey(
             )
 
     if mv_flag.enabled:
+        no_segment_total = seg_counts.get(NO_SEGMENT_LABEL, 0)
         for var_key in variant_order:
             dev = deviation_pct[var_key]
-            if abs(dev) > _SPLIT_DEVIATION_THRESHOLD_PP:
-                if override_segments:
-                    anomalies.append(
-                        SankeyAnomaly(
-                            code="DEVIATION_EXPLAINED_BY_OVERRIDE",
-                            variant=var_key,
-                            segment=override_segments[0],
-                            message=(
-                                f"'{var_key}' deviates {dev:+.2f} pp from target; "
-                                f"explained by override(s): {', '.join(override_segments)}."
-                            ),
-                        )
+            if abs(dev) <= _SPLIT_DEVIATION_THRESHOLD_PP:
+                continue
+            # Only attribute the deviation to overrides when users *outside* every override
+            # land within tolerance of the configured split; otherwise the gap is not
+            # (fully) explained by overrides and is reported as noise / unexplained.
+            if override_segments and no_segment_total > 0:
+                residual = _safe_pct(
+                    seg_var_counts.get((NO_SEGMENT_LABEL, var_key), 0), no_segment_total
+                ) - target_weights.get(var_key, 0.0)
+                explained = abs(residual) <= _SPLIT_DEVIATION_THRESHOLD_PP
+            else:
+                explained = bool(override_segments)
+            if explained:
+                anomalies.append(
+                    SankeyAnomaly(
+                        code="DEVIATION_EXPLAINED_BY_OVERRIDE",
+                        variant=var_key,
+                        segment=override_segments[0],
+                        message=(
+                            f"'{var_key}' deviates {dev:+.2f} pp from target; users outside "
+                            f"the override(s) ({', '.join(override_segments)}) match the "
+                            "configured split."
+                        ),
                     )
-                else:
-                    anomalies.append(
-                        SankeyAnomaly(
-                            code="DEVIATION_SAMPLE_NOISE",
-                            variant=var_key,
-                            message=(
-                                f"'{var_key}' deviates {dev:+.2f} pp from target with no active "
-                                "segment override (sample noise)."
-                            ),
-                        )
+                )
+            else:
+                anomalies.append(
+                    SankeyAnomaly(
+                        code="DEVIATION_SAMPLE_NOISE",
+                        variant=var_key,
+                        message=(
+                            f"'{var_key}' deviates {dev:+.2f} pp from target and is not "
+                            "explained by segment overrides (sample noise or small cohort)."
+                        ),
                     )
+                )
 
     return SankeyData(
         flag=mv_flag.name,

@@ -16,7 +16,7 @@ Built for the Toggle Wars hackathon (Track 3, solo entry, deadline Nov 29, 2026,
 ## (c) Stack and Ports
 - **Flagsmith OSS + Postgres (`flagsmith`)**: port `8000` (local Docker Compose only; server-side key kept in backend env).
 - **Backend (`simulator-api`)**: Python 3.12, FastAPI, Uvicorn, Pydantic v2, httpx, `flagsmith-flag-engine` — port `8005`.
-- **Frontend (`simulator-ui`)**: React 18, Vite, TypeScript (`strict`), Tailwind CSS, Plotly.js (`react-plotly.js`, lazy-loaded), `openapi-typescript` — port `3000`.
+- **Frontend (`simulator-ui`)**: React 18, Vite, TypeScript (`strict`), Tailwind CSS, custom SVG/HTML visualizations (no chart library), `openapi-typescript` — port `3000`.
 - **Packaging & CI**: Docker, Docker Compose, GitHub Actions, gitleaks.
 
 ## (d) Working Protocol

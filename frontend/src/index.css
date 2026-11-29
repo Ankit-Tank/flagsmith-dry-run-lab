@@ -5,18 +5,212 @@
 @layer base {
   :root {
     color-scheme: dark;
+    --lime: #baf91a;
+    --lime-soft: #e2ff99;
+    --purple: #876dff;
+    --canvas: #101312;
+  }
+
+  html {
+    scrollbar-color: #2f3a31 transparent;
+    scrollbar-width: thin;
   }
 
   body {
     margin: 0;
     min-width: 360px;
-    background-color: #090b0f;
-    color: #f4f4f5;
+    background-color: var(--canvas);
+    color: #f0f3ec;
+    font-family:
+      "Hanken Grotesk", "Neue Montreal", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+      sans-serif;
+    font-weight: 400;
+    letter-spacing: -0.005em;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Ambient lime / purple glow behind the whole app */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(640px 420px at 4% -4%, rgba(186, 249, 26, 0.16), transparent 70%),
+      radial-gradient(560px 420px at 100% 8%, rgba(135, 109, 255, 0.13), transparent 70%),
+      radial-gradient(700px 500px at 60% 120%, rgba(186, 249, 26, 0.07), transparent 70%);
   }
 
   *:focus-visible {
-    outline: 2px solid #818cf8;
+    outline: 2px solid var(--lime);
     outline-offset: 2px;
+  }
+
+  ::selection {
+    background: rgba(186, 249, 26, 0.35);
+    color: #fff;
+  }
+
+  button,
+  select,
+  input {
+    font-family: inherit;
+  }
+
+  select,
+  input[type="number"],
+  input[type="text"] {
+    transition:
+      border-color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+
+  select:hover:not(:disabled),
+  input[type="number"]:hover:not(:disabled) {
+    border-color: rgba(186, 249, 26, 0.45);
+  }
+
+  select:focus-visible,
+  input[type="number"]:focus-visible {
+    outline: none;
+    border-color: var(--lime);
+    box-shadow: 0 0 0 3px rgba(186, 249, 26, 0.18);
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 6px;
+    border-radius: 999px;
+    background: linear-gradient(
+      90deg,
+      var(--lime) 0%,
+      var(--lime) var(--fill, 50%),
+      rgba(255, 255, 255, 0.12) var(--fill, 50%),
+      rgba(255, 255, 255, 0.12) 100%
+    );
+    outline-offset: 6px;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #101312;
+    border: 3px solid var(--lime);
+    box-shadow: 0 0 0 4px rgba(186, 249, 26, 0.15), 0 4px 14px rgba(186, 249, 26, 0.5);
+    cursor: grab;
+    transition: transform 0.15s ease;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.15);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #101312;
+    border: 3px solid var(--lime);
+    box-shadow: 0 0 0 4px rgba(186, 249, 26, 0.15);
+    cursor: grab;
+  }
+  input[type="range"]:disabled::-webkit-slider-thumb {
+    border-color: #565d53;
+    box-shadow: none;
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    opacity: 0.35;
+  }
+}
+
+@layer components {
+  .glass-card {
+    background: linear-gradient(160deg, rgba(34, 44, 38, 0.72), rgba(21, 26, 23, 0.72));
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    box-shadow:
+      0 1px 0 0 rgba(255, 255, 255, 0.05) inset,
+      0 18px 40px -24px rgba(0, 0, 0, 0.85);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+
+  .nav-item {
+    position: relative;
+    transition:
+      background-color 0.25s ease,
+      color 0.25s ease,
+      transform 0.25s ease;
+  }
+
+  .nav-item[aria-selected="true"]::before {
+    content: "";
+    position: absolute;
+    left: -1px;
+    top: 22%;
+    bottom: 22%;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--lime);
+    box-shadow: 0 0 14px rgba(186, 249, 26, 0.8);
+  }
+
+  .lime-text-glow {
+    text-shadow: 0 0 22px rgba(186, 249, 26, 0.45);
+  }
+}
+
+/* Interactive feedback for every button */
+button:not(:disabled) {
+  transition:
+    transform 0.18s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    color 0.2s ease;
+}
+
+button:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+button:not(:disabled):active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* Solid lime primary buttons get a soft glow on hover */
+button[class*="bg-indigo-600"]:not(:disabled):hover {
+  box-shadow: 0 8px 26px -8px rgba(186, 249, 26, 0.6);
+}
+
+/* Staggered entrance for cards inside a freshly shown tab panel */
+.tab-enter > * {
+  animation: fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.tab-enter > *:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.tab-enter > *:nth-child(3) {
+  animation-delay: 0.12s;
+}
+.tab-enter > *:nth-child(4) {
+  animation-delay: 0.18s;
+}
+.tab-enter > *:nth-child(n + 5) {
+  animation-delay: 0.24s;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
@@ -29,4 +223,27 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Flowing direction particles on diagram links */
+@keyframes flow-dash {
+  to {
+    stroke-dashoffset: -34;
+  }
+}
+.flow-particles {
+  animation: flow-dash 1.6s linear infinite;
+}
+
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.bar-grow {
+  transform-origin: left center;
+  animation: bar-grow 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
 }

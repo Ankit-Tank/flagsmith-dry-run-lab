@@ -180,6 +180,7 @@ describe("api client", () => {
         engine_version: "11.1.2",
         default_mode: "sandbox",
         live_available: false,
+        max_cohort_size: 25000,
       }),
     );
     await pending;

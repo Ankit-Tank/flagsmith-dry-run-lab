@@ -1,33 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { ReactNode } from "react";
 import type { OverlapMatrix, SimulateResponse, SyncResponse } from "../api/client";
 import sandboxFixture from "../test/fixtures/sandbox_simulate.json";
-
-const renderedHeatmaps: Array<{
-  data: Array<{ z?: number[][]; text?: string[][] }>;
-  ariaLabel: string;
-}> = [];
-
-vi.mock("./PlotlyChart", () => ({
-  PlotlyChart: ({
-    data,
-    ariaLabel,
-    textAlternative,
-  }: {
-    data: Array<{ z?: number[][]; text?: string[][] }>;
-    ariaLabel: string;
-    textAlternative: ReactNode;
-  }) => {
-    renderedHeatmaps.push({ data, ariaLabel });
-    return (
-      <div data-testid="mock-plotly-chart" aria-label={ariaLabel}>
-        <div data-testid="plotly-text-alternative">{textAlternative}</div>
-      </div>
-    );
-  },
-}));
 
 import { OverlapHeatmap } from "./OverlapHeatmap";
 import { AppProvider } from "../state/AppContext";
@@ -39,7 +14,6 @@ const simData = sandboxFixture.simulate as SimulateResponse;
 
 describe("OverlapHeatmap", () => {
   it("renders formatted labels, client-side threshold slider, risk callouts, and text alternative", () => {
-    renderedHeatmaps.length = 0;
     const fetchSpy = vi.spyOn(globalThis, "fetch");
 
     render(<OverlapHeatmap overlap={simData.overlap} />);
@@ -77,7 +51,7 @@ describe("OverlapHeatmap", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
 
     // Text alternative present
-    expect(screen.getByTestId("plotly-text-alternative")).toHaveTextContent(
+    expect(screen.getByTestId("overlap-text-alternative")).toHaveTextContent(
       /checkout_flow and pricing_layout: 29.4% - 2,937 users/i,
     );
 
@@ -146,6 +120,7 @@ describe("OverlapHeatmap", () => {
             engine_version: "11.1.2",
             default_mode: "sandbox",
             live_available: false,
+            max_cohort_size: 25000,
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
         ),

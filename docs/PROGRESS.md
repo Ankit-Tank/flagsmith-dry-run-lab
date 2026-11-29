@@ -394,3 +394,13 @@ Runs on free tiers; sandbox mode needs no Flagsmith instance. After pushing Phas
 2. **Capture Flagsmith OSS intro screenshot (optional) & record 2.5m demo video:** Follow [`docs/DEMO_SCRIPT.md`](DEMO_SCRIPT.md) (`seed=42`, `10,000` users, `Default` profile; optionally capture `docs/screenshots/05-flagsmith-oss-flags.png`), paste the exported PR report into a real GitHub PR preview, and upload the 1080p video.
 3. **Update `README.md` placeholders & push:** Replace the `[TBD ...]` **Live Demo** and **Demo Video** URLs at the top of [`README.md`](../README.md), commit all Phase 10 files (`"phase 10: add docs, screenshots, clean-clone test, and submission checklist"`), push to `main`, and verify the GitHub Actions CI badge turns green.
 4. **Submit before deadline:** Complete [`docs/SUBMISSION.md`](SUBMISSION.md) (tick **ONLY Track 3**, star `Flagsmith/flagsmith`, confirm public repo & solo registration) at least **90 minutes before Nov 29, 2026, 8:00 PM IST** (by **6:30 PM IST**) and save a screenshot of the confirmation.
+
+
+## Pre-Submission Review Pass
+
+Full review and hardening pass completed (see `docs/DECISIONS.md` #18). Verified: backend `93 passed`, `ruff check` + `ruff format --check` clean, frontend `45 passed` (13 files), `tsc --noEmit` and ESLint clean, `vite build` OK. Note: re-running `docker compose up` re-seeds and resets Flagsmith UI edits to the seeded defaults.
+
+
+## UI/UX Redesign Pass
+
+Complete visual redesign (see `docs/DECISIONS.md` #19). Verified: `tsc --noEmit`, ESLint clean, frontend `44 passed` (12 files), `vite build` OK, app loads under the strict CSP (no `unsafe-eval`) with zero console errors at 1440 px and 390 px. Backend untouched.

@@ -151,6 +151,7 @@ def test_rate_limiter_enforces_threshold_per_ip() -> None:
     cfg = Settings(
         ALLOWED_ORIGINS=["http://localhost:3000"],
         RATE_LIMIT_PER_MINUTE=2,
+        TRUSTED_PROXY_HOPS=1,
     )
     client = TestClient(create_app(settings=cfg, snapshot_cache=SnapshotCache()))
 
@@ -329,3 +330,36 @@ def test_nginx_template_preserves_phase7_security_headers() -> None:
     assert 'add_header X-Frame-Options "DENY" always;' in conf
     assert "add_header Content-Security-Policy" in conf
     assert 'add_header Cache-Control "no-store" always;' in conf
+
+
+def test_forwarded_for_is_ignored_by_default_so_rate_limit_cannot_be_bypassed() -> None:
+    cfg = Settings(ALLOWED_ORIGINS=["http://localhost:3000"], RATE_LIMIT_PER_MINUTE=3)
+    client = TestClient(create_app(settings=cfg, snapshot_cache=SnapshotCache()))
+
+    codes = [
+        client.get("/health", headers={"X-Forwarded-For": f"203.0.113.{i}"}).status_code
+        for i in range(6)
+    ]
+    assert codes[:3] == [200, 200, 200]
+    assert set(codes[3:]) == {429}
+
+
+def test_trusted_proxy_hops_uses_rightmost_trusted_entry_not_spoofed_left_value() -> None:
+    from app.security import resolve_client_ip
+
+    assert resolve_client_ip("6.6.6.6, 198.51.100.7", "10.0.0.1", 1) == "198.51.100.7"
+    assert resolve_client_ip("6.6.6.6, 198.51.100.7", "10.0.0.1", 0) == "10.0.0.1"
+    assert resolve_client_ip(None, None, 1) == "unknown"
+
+
+def test_rate_limiter_prunes_stale_keys_and_bounds_memory() -> None:
+    from app.security import InMemoryRateLimiter
+
+    now = [0.0]
+    limiter = InMemoryRateLimiter(max_per_minute=5, clock=lambda: now[0])
+    limiter._MAX_TRACKED_KEYS = 50  # type: ignore[misc]
+    for i in range(50):
+        limiter.check(f"ip-{i}")
+    now[0] = 120.0
+    limiter.check("fresh")
+    assert len(limiter._hits) <= 2

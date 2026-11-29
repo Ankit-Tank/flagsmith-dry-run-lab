@@ -301,6 +301,11 @@ export interface components {
             default_mode: "live" | "sandbox";
             /** Live Available */
             live_available: boolean;
+            /**
+             * Max Cohort Size
+             * @default 25000
+             */
+            max_cohort_size: number;
         };
         /**
          * LintFinding

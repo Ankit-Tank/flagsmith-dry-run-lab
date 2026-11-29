@@ -30,6 +30,8 @@
 
 ## Segment Breakdown
 
+_A user counts in every segment they match, so segment totals can exceed the cohort size._
+
 | Segment | Users | Impacted | Impacted % | Shock |
 |---|---:|---:|---:|---|
 | `beta_testers` | 631 | 204 | 32.33% | HIGH SHOCK |

@@ -165,7 +165,7 @@ export function ExportReportModal({
         aria-modal="true"
         aria-labelledby="export-report-modal-title"
         onKeyDown={handleModalKeyDown}
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-lg border border-border bg-surface text-zinc-100 shadow-2xl"
+        className="flex max-h-[90vh] w-full max-w-3xl flex-col glass-card rounded-2xl text-zinc-100 shadow-2xl"
       >
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3">
           <div className="min-w-0 space-y-0.5">
@@ -183,14 +183,14 @@ export function ExportReportModal({
               onClick={() => {
                 void handleCopy();
               }}
-              className="rounded border border-indigo-400/50 bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-500"
+              className="rounded-full border border-indigo-400/50 bg-indigo-600 px-3 py-1.5 text-xs font-medium text-ink transition hover:bg-indigo-500"
             >
               {copyState === "copied" ? "Copied!" : "Copy Markdown"}
             </button>
             <button
               type="button"
               onClick={handleDownload}
-              className="rounded border border-border bg-panel px-3 py-1.5 text-xs font-medium text-zinc-100 transition hover:border-indigo-400/60"
+              className="rounded-full border border-border bg-panel px-3 py-1.5 text-xs font-medium text-zinc-100 transition hover:border-indigo-400/60"
             >
               Download .md
             </button>
@@ -199,7 +199,7 @@ export function ExportReportModal({
               type="button"
               onClick={restoreFocusAndClose}
               aria-label="Close export modal"
-              className="rounded border border-border bg-canvas px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white"
+              className="rounded-full border border-border bg-canvas px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white"
             >
               Close
             </button>

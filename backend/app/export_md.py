@@ -102,6 +102,9 @@ def render_diff_markdown(
     if diff.segment_breakdown:
         lines.extend(
             [
+                "_A user counts in every segment they match, so segment totals can exceed "
+                "the cohort size._",
+                "",
                 "| Segment | Users | Impacted | Impacted % | Shock |",
                 "|---|---:|---:|---:|---|",
             ]

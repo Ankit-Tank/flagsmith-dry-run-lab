@@ -1,22 +1,7 @@
-import type { ReactNode } from "react";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import sandboxFixture from "./test/fixtures/sandbox_simulate.json";
-
-vi.mock("./components/PlotlyChart", () => ({
-  PlotlyChart: ({
-    ariaLabel,
-    textAlternative,
-  }: {
-    ariaLabel: string;
-    textAlternative: ReactNode;
-  }) => (
-    <div data-testid="mock-plotly-chart" aria-label={ariaLabel}>
-      <div data-testid="plotly-text-alternative">{textAlternative}</div>
-    </div>
-  ),
-}));
 
 import { App } from "./App";
 
@@ -66,6 +51,7 @@ describe("App shell", () => {
           engine_version: "11.1.2",
           default_mode: "sandbox",
           live_available: false,
+          max_cohort_size: 25000,
         }),
       );
     });
@@ -93,6 +79,7 @@ describe("App shell", () => {
           engine_version: "11.1.2",
           default_mode: "sandbox",
           live_available: false,
+          max_cohort_size: 25000,
         }),
       )
       .mockResolvedValueOnce(jsonResponse(sandboxFixture.sync))
@@ -127,6 +114,7 @@ describe("App shell", () => {
           engine_version: "11.1.2",
           default_mode: "sandbox",
           live_available: false,
+          max_cohort_size: 25000,
         }),
       )
       .mockResolvedValueOnce(
@@ -167,6 +155,7 @@ describe("App shell", () => {
           engine_version: "11.1.2",
           default_mode: "sandbox",
           live_available: false,
+          max_cohort_size: 25000,
         }),
       )
       .mockResolvedValueOnce(jsonResponse(sandboxFixture.sync))
@@ -204,6 +193,7 @@ describe("App shell", () => {
           engine_version: "11.1.2",
           default_mode: "live",
           live_available: true,
+          max_cohort_size: 25000,
         }),
       )
       .mockResolvedValueOnce(
@@ -231,6 +221,7 @@ describe("App shell", () => {
         engine_version: "11.1.2",
         default_mode: "sandbox",
         live_available: false,
+        max_cohort_size: 25000,
       }),
     );
 
@@ -282,6 +273,7 @@ describe("App shell", () => {
           engine_version: "11.1.2",
           default_mode: "live",
           live_available: true,
+          max_cohort_size: 25000,
         }),
       )
       // Live /sync fails with 502 flagsmith_unreachable
@@ -337,6 +329,7 @@ describe("App shell", () => {
           engine_version: "11.1.2",
           default_mode: "sandbox",
           live_available: false,
+          max_cohort_size: 25000,
         }),
       )
       .mockResolvedValueOnce(jsonResponse(sandboxFixture.sync))

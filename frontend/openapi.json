@@ -589,6 +589,13 @@
           "live_available": {
             "type": "boolean",
             "title": "Live Available"
+          },
+          "max_cohort_size": {
+            "type": "integer",
+            "maximum": 25000.0,
+            "minimum": 100.0,
+            "title": "Max Cohort Size",
+            "default": 25000
           }
         },
         "type": "object",
